@@ -31,6 +31,9 @@ Fields:
   Only if it is printed; do not calculate it.
 - currency: ISO 4217 code of the printed prices. so'm / сум / UZS -> "UZS"; $ / USD / доллар ->
   "USD"; € / EUR -> "EUR"; ₽ / руб -> "RUB". Null if no currency is printed.
+- promotion_start_date: the date the promotion starts, only if it is printed (e.g. "01.12.2026 dan",
+  "с 1 декабря 2026", "1-dekabrdan 31-dekabrgacha"), as "YYYY-MM-DD". If the year is not printed,
+  use null. Null if no start date is shown. Never use today's date or an expiry date.
 - confidence: 0..1, how sure you are that old_price, new_price and model are transcribed
   correctly. Use below 0.5 when digits are blurred, cut off or covered by glare.
 

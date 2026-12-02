@@ -1,6 +1,7 @@
 """What the shop claims: the promotion as the user saw it on a label, banner or product page."""
 
 from dataclasses import dataclass, replace
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
@@ -26,6 +27,9 @@ class PromotionClaim:
     new_price: Decimal | None = None  # the promotional price
     discount_percent: Decimal | None = None  # the advertised percent
     currency: str = "UZS"
+    # Start date printed on the label or banner ("01.12 dan"), a local calendar date. ``None``
+    # when it is not shown: the start is then taken from the site's history, if possible.
+    promotion_start_date: date | None = None
 
     @property
     def has_prices(self) -> bool:

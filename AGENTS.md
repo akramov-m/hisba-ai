@@ -85,18 +85,24 @@ only, not from `.env`. **Without a key the service still starts**: the photo end
 
 - Only observations in the claim's currency and **not out of stock** count (an out-of-stock
   price was not available to buyers).
-- **Promotion start** = first observation of the trailing run at the promotional price (walk back
-  from the newest observation while `amount == promo price`). If the newest observation is not at
-  the promo price (offline-only promotion, or it started after the last crawl), the start is
-  unknown and `checked_at` is used (`promotion_start_observed = false`).
+- **Promotion start** = the earlier of two sources (`start_source`):
+  - `site`: first observation of the trailing run at the promotional price (walk back from the
+    newest observation while `amount == promo price`);
+  - `label`: the start date printed on the label (`claim.promotion_start_date`, read by the model
+    or sent in the manual check), at local midnight (`display_timezone`).
+  If neither exists (offline-only promotion with no printed date), the start is **unknown**:
+  `promotion_start`/window are `null`, `lowest_price_30d` and `history_coverage` are
+  `inconclusive` (`reason = promotion_start_unknown`) and the verdict is `insufficient_data`.
+  *Why not "today":* dating the promotion at the check time could hide a lower price from just
+  before the real start, giving a false `compliant`.
 - **Window** = `[start - 30 days, start)`. **Reference price** = lowest amount in the window.
 
 Rules (`domain/rules/`), wired in `container.build_rules`:
 
 | Code | Critical | Checks | Statuses |
 |------|----------|--------|----------|
-| `category_exemption` | no | Product category contains an exempt keyword (`rules.exempt_categories`, empty by default) | `exempt` / `passed` |
-| `lowest_price_30d` | **yes** | Shown old price ≤ reference price | `failed` / `passed` / `inconclusive` (no history before the start) / `skipped` (no old price) |
+| `category_exemption` | no | Product category contains an exempt keyword (`rules.exempt_categories`; default: agricultural products per Resolution 662, keyword list is a guess to verify). Apostrophe variants (`'`, `‘`, `ʻ` ...) are folded | `exempt` / `passed` |
+| `lowest_price_30d` | **yes** | Shown old price ≤ reference price | `failed` / `passed` / `inconclusive` (start unknown, or no history before the start) / `skipped` (no old price) |
 | `history_coverage` | **yes** | History starts by the window start (+1 day grace) and covers ≥ 80% of its days | `passed` / `inconclusive` |
 | `discount_percent_matches` | no | Advertised % equals `(old-new)/old` within 1 point | `failed` / `passed` / `skipped` |
 | `current_price_matches` | no | Site's newest price (≤ 3 days old) equals the label's promo price | `passed` / `warning` / `inconclusive` / `skipped` (QR flow) |
@@ -245,7 +251,8 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
   check is `insufficient_data`.
 - Gemini free-tier quotas are small and change often; there is no automatic fallback to a
   second provider yet (a composite `ClaimExtractor` would add it without other changes).
-- The exempt category list must come from the actual legal text (`rules.exempt_categories`).
+- The exempt category keywords are a guess for "agricultural products" (Resolution 662, as quoted
+  in the project spec): verify them against lex.uz and the crawler's real category names.
 - Eval set: 50–100 real photos with ground truth, run on every prompt/model change.
 - Results are not stored (no audit trail, no operator review queue for `needsReview`).
 - Fiscal receipts (`ofd.soliq.uz` QR) and DataMatrix "Asl belgisi" codes are read but not used.

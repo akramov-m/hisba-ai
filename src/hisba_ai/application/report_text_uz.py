@@ -61,6 +61,13 @@ class UzbekReportWriter:
                     "narxdan oshmaydi."
                 )
             case Verdict.INSUFFICIENT_DATA:
+                lowest = by_code.get("lowest_price_30d")
+                if lowest is not None and lowest.facts.get("reason") == "promotion_start_unknown":
+                    return (
+                        "Aksiya qachon boshlangani noma'lum (saytda aksiya narxi kuzatilmagan, "
+                        "yorliqda sana yo'q), shuning uchun 30 kunlik eng past narx bilan "
+                        "solishtirib bo'lmaydi. Aksiya boshlangan sanani kiriting."
+                    )
                 return (
                     "Bu mahsulotning aksiyadan oldingi 30 kunlik narx tarixi to'liq emas, "
                     "shuning uchun aniq xulosa berib bo'lmaydi."
@@ -138,6 +145,8 @@ def _coverage(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
 
 
 def _coverage_short(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
+    if f.get("reason") == "promotion_start_unknown":
+        return "Aksiya boshlanish sanasi noma'lum, narx tarixini baholab bo'lmadi."
     if "observed_days" not in f:
         return "Aksiyadan oldingi davr uchun narx tarixi yo'q."
     return (
@@ -180,7 +189,10 @@ _RULE_TEMPLATES: Mapping[tuple[str, RuleStatus], _Template] = {
     ("lowest_price_30d", RuleStatus.FAILED): _lowest_failed,
     ("lowest_price_30d", RuleStatus.PASSED): _lowest_passed,
     ("lowest_price_30d", RuleStatus.INCONCLUSIVE): lambda w, f: (
-        "Aksiya boshlanishidan oldingi 30 kun uchun narx ma'lumoti yo'q."
+        "Aksiya qachon boshlangani noma'lum: saytda aksiya narxi kuzatilmagan va yorliqda "
+        "boshlanish sanasi ko'rsatilmagan, shuning uchun 30 kunlik davrni aniqlab bo'lmadi."
+        if f.get("reason") == "promotion_start_unknown"
+        else "Aksiya boshlanishidan oldingi 30 kun uchun narx ma'lumoti yo'q."
     ),
     ("lowest_price_30d", RuleStatus.SKIPPED): lambda w, f: (
         "Oldingi narx ko'rsatilmagan, 30 kunlik qoida tekshirilmadi."

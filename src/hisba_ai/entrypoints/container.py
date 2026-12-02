@@ -127,7 +127,12 @@ def build_use_cases(
             ),
         ),
         history=history,
-        analyzer=PromotionAnalyzer(AnalysisSettings(lookback_days=settings.rules.lookback_days)),
+        analyzer=PromotionAnalyzer(
+            AnalysisSettings(
+                lookback_days=settings.rules.lookback_days,
+                local_tz=ZoneInfo(settings.display_timezone),
+            )
+        ),
         engine=RuleEngine(build_rules(settings)),
         policy=VerdictPolicy(),
         writer=build_report_writer(settings),

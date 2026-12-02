@@ -1,8 +1,10 @@
 """The legal check end to end at domain level: analyzer -> rules -> verdict policy."""
 
-from datetime import datetime
+from dataclasses import replace
+from datetime import UTC, datetime, time
 from decimal import Decimal
 
+from hisba_ai.config import Settings
 from hisba_ai.domain.analysis import AnalysisSettings, PromotionAnalyzer
 from hisba_ai.domain.claim import ClaimSource, PromotionClaim
 from hisba_ai.domain.policy import VerdictPolicy
@@ -153,14 +155,67 @@ def test_rounded_percent_is_accepted() -> None:
     assert verdict is Verdict.COMPLIANT
 
 
-def test_site_not_at_promo_price_is_a_warning_and_uses_check_time() -> None:
-    # The store label says 3M, but the site still sells at 5M (offline-only promotion).
+def test_offline_promotion_without_a_start_date_is_insufficient_data() -> None:
+    # The store label says 3M, but the site still sells at 5M (offline-only promotion) and the
+    # label shows no start date: the 30-day window cannot be placed, so no "today" guess.
     points = daily(0, 41, 5_000_000)
     verdict, r = run(photo_claim(5_000_000, 3_000_000), points, now=day(41))
 
     assert r["current_price_matches"].status is RuleStatus.WARNING
-    assert r["lowest_price_30d"].facts["promotion_start_observed"] == 0
+    assert r["lowest_price_30d"].status is RuleStatus.INCONCLUSIVE
+    assert r["lowest_price_30d"].facts["reason"] == "promotion_start_unknown"
+    assert r["history_coverage"].status is RuleStatus.INCONCLUSIVE
+    assert verdict is Verdict.INSUFFICIENT_DATA
+
+
+def test_offline_promotion_uses_the_start_date_printed_on_the_label() -> None:
+    # Same offline promotion, but the label says it started on day 35 (local date). The window
+    # is days 5..34, all at 5M, so the shown 5M is the legal "before" price.
+    points = daily(0, 41, 5_000_000)
+    claim = replace(photo_claim(5_000_000, 3_000_000), promotion_start_date=day(35).date())
+    verdict, r = run(claim, points, now=day(41))
+
+    lowest = r["lowest_price_30d"]
+    assert lowest.status is RuleStatus.PASSED
+    assert lowest.facts["start_source"] == "label"
+    assert lowest.facts["window_end"] == datetime.combine(day(35).date(), time(), tzinfo=UTC)
     assert verdict is Verdict.COMPLIANT
+
+
+def test_label_start_date_catches_a_lower_price_before_it() -> None:
+    # 4M until day 30, then back to 5M; the label claims "-40% from day 35: 5M -> 3M". The
+    # window before day 35 contains 4M, so 5M is not the legal "before" price.
+    points = series(daily(0, 30, 4_000_000), daily(30, 41, 5_000_000))
+    claim = replace(photo_claim(5_000_000, 3_000_000), promotion_start_date=day(35).date())
+    verdict, r = run(claim, points, now=day(41))
+
+    assert r["lowest_price_30d"].facts["reference_price"] == Decimal(4_000_000)
+    assert verdict is Verdict.VIOLATION
+
+
+def test_site_start_wins_when_earlier_than_the_label_date() -> None:
+    points = series(daily(0, 40, 3_500_000), daily(40, 43, 3_000_000, old=5_000_000))
+    claim = replace(photo_claim(5_000_000, 3_000_000), promotion_start_date=day(42).date())
+    _, r = run(claim, points, now=day(43))
+
+    assert r["lowest_price_30d"].facts["start_source"] == "site"
+    assert r["lowest_price_30d"].facts["window_end"] == day(40)
+
+
+def test_agricultural_products_are_exempt_by_default() -> None:
+    rule = CategoryExemptionRule(Settings(_env_file=None).rules.exempt_categories)
+    points = series(daily(0, 40, 3_500_000), daily(40, 41, 3_000_000))
+    for category in ("Qishloq xo\u2018jaligi mahsulotlari", "Сельскохозяйственная техника"):
+        history = PriceHistory(product_id="p-1", points=tuple(points))
+        claim = photo_claim(5_000_000, 3_000_000)
+        analysis = PromotionAnalyzer(AnalysisSettings()).analyze(claim, history, day(41))
+        ctx = RuleContext(
+            claim=claim,
+            product=make_product(category=category),
+            history=history,
+            analysis=analysis,
+        )
+        assert rule.evaluate(ctx).status is RuleStatus.EXEMPT, category
 
 
 def test_exempt_category_is_not_regulated() -> None:

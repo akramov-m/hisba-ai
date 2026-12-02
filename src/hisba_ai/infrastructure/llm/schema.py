@@ -1,6 +1,7 @@
 """Structured-output schema the vision model fills, and its mapping to the domain claim."""
 
 from collections.abc import Collection
+from datetime import date
 
 from pydantic import BaseModel, Field
 
@@ -31,6 +32,9 @@ class ExtractedPromotion(BaseModel):
     )
     discount_percent: str | None = Field(default=None, description="number without % sign")
     currency: str | None = None
+    promotion_start_date: str | None = Field(
+        default=None, description="YYYY-MM-DD, only if a start date is printed"
+    )
     confidence: float = 0.0
 
     def to_claim(self, known_sites: Collection[str]) -> PromotionClaim:
@@ -48,6 +52,7 @@ class ExtractedPromotion(BaseModel):
             new_price=parse_money(self.new_price),
             discount_percent=parse_percent(self.discount_percent),
             currency=currency if len(currency) == 3 and currency.isalpha() else "UZS",
+            promotion_start_date=_parse_date(self.promotion_start_date),
         )
 
     @property
@@ -64,6 +69,16 @@ class ExtractedPromotion(BaseModel):
             model=model,
             prompt_version=PROMPT_VERSION,
         )
+
+
+def _parse_date(value: str | None) -> date | None:
+    """An unreadable date is ``None``, never a guess (the check then relies on the site)."""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        return None
 
 
 def _clean(value: str | None) -> str | None:

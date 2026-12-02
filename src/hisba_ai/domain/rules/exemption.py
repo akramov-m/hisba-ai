@@ -16,14 +16,23 @@ class CategoryExemptionRule(Rule):
     code = "category_exemption"
 
     def __init__(self, exempt_keywords: Iterable[str]) -> None:
-        self._keywords = tuple(k.strip().casefold() for k in exempt_keywords if k.strip())
+        self._keywords = tuple(_fold(k) for k in exempt_keywords if k.strip())
 
     def evaluate(self, ctx: RuleContext) -> RuleResult:
         category = ctx.product.category or ctx.claim.category
         if not category:
             return self._result(RuleStatus.PASSED, {"category": None})
-        folded = category.casefold()
+        folded = _fold(category)
         for keyword in self._keywords:
             if keyword in folded:
                 return self._result(RuleStatus.EXEMPT, {"category": category, "keyword": keyword})
         return self._result(RuleStatus.PASSED, {"category": category})
+
+
+# Uzbek Latin writes the o'/g' apostrophe in several ways (U+2018, U+2019, U+02BB, U+02BC,
+# backtick, acute accent); sites mix them, so all fold to a plain apostrophe.
+_APOSTROPHES = str.maketrans(dict.fromkeys("\u2018\u2019\u02bb\u02bc`\u00b4", "'"))
+
+
+def _fold(text: str) -> str:
+    return " ".join(text.translate(_APOSTROPHES).casefold().split())

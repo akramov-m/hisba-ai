@@ -74,8 +74,28 @@ class RuleSettings(BaseModel):
     coverage_grace_days: int = 1
     percent_tolerance: Decimal = Decimal("1")
     max_staleness_days: int = 3
-    # Category keywords the law does not cover. Empty until the legal list is confirmed.
-    exempt_categories: list[str] = Field(default_factory=list)
+    # Category keywords the law does not cover (case-insensitive substring of the product
+    # category). Cabinet of Ministers Resolution No. 662 (21.10.2025) exempts agricultural
+    # products ("qishloq xo'jaligi mahsulotlari") from the 30-day lowest-price rule; that is the
+    # only exemption named in the project spec. The keywords below are OUR GUESS at how shops
+    # label such categories, not a legal list: check them against the resolution's text and
+    # the categories the crawler actually sees, and override with HISBA_RULES__EXEMPT_CATEGORIES.
+    exempt_categories: list[str] = Field(
+        default_factory=lambda: [
+            # the legal term itself (uz Latin / uz Cyrillic / ru)
+            "qishloq xo'jali",  # xo'jaligi / xo'jalik
+            "қишлоқ хўжали",
+            "сельскохозяйствен",
+            "сельхоз",
+            # fresh produce (guess)
+            "meva-sabzavot",
+            "meva va sabzavot",
+            "sabzavotlar",
+            "mevalar",
+            "фрукты",
+            "овощи",
+        ]
+    )
 
 
 class MatchingSettings(BaseModel):

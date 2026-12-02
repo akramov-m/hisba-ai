@@ -26,7 +26,7 @@ class HistoryCoverageRule(Rule):
         if not ctx.claim.advertises_discount:
             return self._result(RuleStatus.SKIPPED, {"reason": "no_promotion"})
         if a.window_start is None:
-            return self._result(RuleStatus.INCONCLUSIVE, {"reason": "no_window"})
+            return self._result(RuleStatus.INCONCLUSIVE, {"reason": "promotion_start_unknown"})
 
         days = {p.at.date() for p in a.window_points}
         ratio = len(days) / self._settings.lookback_days

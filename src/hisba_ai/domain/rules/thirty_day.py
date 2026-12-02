@@ -14,6 +14,11 @@ class LowestPriceRule(Rule):
         a = ctx.analysis
         if a.shown_old_price is None or a.promo_price is None:
             return self._result(RuleStatus.SKIPPED, {"reason": "no_old_price"})
+        if a.promotion_start is None:
+            # Neither the site nor the label shows when the promotion started, so the 30-day
+            # window cannot be placed. Assuming "today" could miss a lower price before the
+            # real start, so this is inconclusive, not compliant.
+            return self._result(RuleStatus.INCONCLUSIVE, {"reason": "promotion_start_unknown"})
         if a.reference_price is None:
             return self._result(
                 RuleStatus.INCONCLUSIVE,
@@ -28,7 +33,7 @@ class LowestPriceRule(Rule):
             "currency": ctx.claim.currency,
             "window_start": a.window_start,
             "window_end": a.window_end,
-            "promotion_start_observed": int(a.promotion_start_observed),
+            "start_source": a.start_source.value if a.start_source else None,
             "advertised_discount": discount_percent(a.shown_old_price, a.promo_price),
             "real_discount": discount_percent(a.reference_price, a.promo_price),
         }

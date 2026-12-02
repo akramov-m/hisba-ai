@@ -1,6 +1,7 @@
 """The Gemini extractor against a fake SDK client built from real SDK response types."""
 
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Any, cast
@@ -84,6 +85,18 @@ async def test_usd_prices_keep_their_cents() -> None:
     assert result.claim.old_price == Decimal("39.99")
     assert result.claim.new_price == Decimal("29.99")
     assert result.claim.currency == "USD"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [('"2026-12-01"', date(2026, 12, 1)), ('"01.12"', None), ("null", None)]
+)
+async def test_promotion_start_date_is_read_or_left_unknown(
+    raw: str, expected: date | None
+) -> None:
+    text = GOOD_JSON.replace('"confidence"', f'"promotion_start_date": {raw}, "confidence"')
+    result = await extractor(FakeModels(reply(text))).extract(IMAGE, known_sites=["idea"])
+
+    assert result.claim.promotion_start_date == expected
 
 
 def test_prompt_and_schema_allow_decimal_prices() -> None:

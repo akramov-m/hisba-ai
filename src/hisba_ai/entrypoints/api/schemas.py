@@ -4,7 +4,7 @@ Field descriptions here are what the frontend sees in Swagger and in generated T
 so they are written for the frontend developer.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from pydantic.alias_generators import to_camel
 
 from hisba_ai.application.report import CheckReport
-from hisba_ai.domain.analysis import PromotionAnalysis
+from hisba_ai.domain.analysis import PromotionAnalysis, StartSource
 from hisba_ai.domain.claim import ClaimSource, PromotionClaim
 from hisba_ai.domain.money import discount_percent
 from hisba_ai.domain.product import PricePoint, ProductCandidate, ProductInfo
@@ -48,6 +48,9 @@ class ClaimOut(_Out):
     new_price: Money | None = Field(description="Promotional price the buyer pays")
     discount_percent: Money | None = Field(description='Advertised discount, e.g. `"40"`')
     currency: str = Field(description="ISO 4217, normally `UZS`")
+    promotion_start_date: date | None = Field(
+        default=None, description="Start date printed on the label, if it was readable"
+    )
 
     @classmethod
     def of(cls, c: PromotionClaim) -> "ClaimOut":
@@ -63,6 +66,7 @@ class ClaimOut(_Out):
             new_price=c.new_price,
             discount_percent=c.discount_percent,
             currency=c.currency,
+            promotion_start_date=c.promotion_start_date,
         )
 
 
@@ -113,9 +117,17 @@ class AnalysisOut(_Out):
         "price. `null` when there is no history before the promotion."
     )
     reference_at: datetime | None = Field(description="When the reference price was observed")
-    promotion_start: datetime | None = Field(description="First day at the promotional price")
+    promotion_start: datetime | None = Field(
+        description="When the promotion started. `null` when neither the site's history nor "
+        "the label shows it: the 30-day check is then `insufficient_data`"
+    )
     promotion_start_observed: bool = Field(
-        description="`false`: the site never showed the promo price, the check time was used"
+        description="`true`: the start comes from the site's own price history"
+    )
+    promotion_start_source: Literal["site", "label"] | None = Field(
+        default=None,
+        description="`site`: first crawl at the promo price; `label`: date printed on the "
+        "label; `null`: unknown",
     )
     window_start: datetime | None = Field(description="Start of the 30-day window")
     window_end: datetime | None = Field(description="End of the 30-day window (= promotion start)")
@@ -139,7 +151,8 @@ class AnalysisOut(_Out):
             reference_price=a.reference_price,
             reference_at=a.reference_at,
             promotion_start=a.promotion_start,
-            promotion_start_observed=a.promotion_start_observed,
+            promotion_start_observed=a.start_source is StartSource.SITE,
+            promotion_start_source=a.start_source.value if a.start_source else None,
             window_start=a.window_start,
             window_end=a.window_end,
             advertised_discount_percent=pct(a.shown_old_price),
@@ -290,10 +303,16 @@ class ManualCheckIn(_Out):
     new_price: Decimal | None = Field(default=None, gt=0, description="Promotional price")
     discount_percent: Decimal | None = Field(default=None, gt=0, lt=100)
     currency: str = Field(default="UZS", pattern=r"^[A-Za-z]{3}$")
+    promotion_start_date: date | None = Field(
+        default=None,
+        description="Start date printed on the label (`YYYY-MM-DD`), if any. Without it and "
+        "without the promo price in the site's history the 30-day check is `insufficient_data`.",
+    )
 
     def to_claim(self) -> PromotionClaim:
         return PromotionClaim(
             source=ClaimSource.MANUAL,
+            promotion_start_date=self.promotion_start_date,
             site_code=self.site_code,
             brand=self.brand,
             model=self.model,
