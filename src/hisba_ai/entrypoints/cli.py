@@ -2,6 +2,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from typing import Annotated
 
 import typer
 import uvicorn
@@ -10,7 +11,11 @@ from hisba_ai.config import get_settings
 from hisba_ai.domain.errors import HisbaAiError
 from hisba_ai.entrypoints.api.app import create_app
 from hisba_ai.entrypoints.api.schemas import CheckReportOut
-from hisba_ai.entrypoints.container import Container, configure_logging
+from hisba_ai.entrypoints.container import Container, build_extractor, configure_logging
+from hisba_ai.evaluation.dataset import DatasetError, load_dataset
+from hisba_ai.evaluation.report import format_report
+from hisba_ai.evaluation.runner import EvalReport, run_evaluation
+from hisba_ai.infrastructure.image.preprocessor import ImageSettings, PillowImagePreprocessor
 
 app = typer.Typer(no_args_is_help=True, help="hisba-ai: promotion checks")
 
@@ -32,6 +37,61 @@ def openapi(out: Path = Path("openapi.json")) -> None:
     spec = create_app(get_settings()).openapi()
     out.write_text(json.dumps(spec, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     typer.echo(f"wrote {out} ({len(spec['paths'])} paths)")
+
+
+@app.command()
+def evaluate(
+    dataset: Annotated[Path, typer.Argument(help="Folder of labeled photos (eval/README.md)")],
+    out: Annotated[Path | None, typer.Option(help="Write the full JSON report here")] = None,
+    delay: Annotated[float, typer.Option(help="Seconds between photos (free-tier limits)")] = 0.0,
+    limit: Annotated[int | None, typer.Option(help="Only the first N cases")] = None,
+    min_accuracy: Annotated[
+        float | None, typer.Option(help="Exit 1 if case accuracy is below this (0..1), for CI")
+    ] = None,
+) -> None:
+    """Score the vision model on labeled price-tag photos (calls the real model; costs quota)."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    try:
+        cases = load_dataset(dataset)
+    except DatasetError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(code=2) from None
+    if not cases:
+        typer.echo(f"error: no labeled photos in {dataset}", err=True)
+        raise typer.Exit(code=2)
+    if limit is not None:
+        cases = cases[:limit]
+
+    async def run() -> EvalReport:
+        extractor, close = build_extractor(settings.llm)
+        try:
+            return await run_evaluation(
+                cases,
+                preprocessor=PillowImagePreprocessor(
+                    ImageSettings(
+                        max_side=settings.image.max_side,
+                        min_side=settings.image.min_side,
+                        jpeg_quality=settings.image.jpeg_quality,
+                    )
+                ),
+                extractor=extractor,
+                sites=sorted(set(settings.site_hosts.values())),
+                delay_seconds=delay,
+            )
+        finally:
+            await close()
+
+    report = asyncio.run(run())
+    typer.echo(format_report(report))
+    if out is not None:
+        out.write_text(
+            json.dumps(report.to_dict(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        typer.echo(f"wrote {out}")
+    accuracy = report.summary.case_accuracy
+    if min_accuracy is not None and (accuracy is None or accuracy < min_accuracy):
+        raise typer.Exit(code=1)
 
 
 @app.command()

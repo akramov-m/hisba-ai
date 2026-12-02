@@ -1,0 +1,12 @@
+{
+  "notes": "Copy this file next to a photo as <photo-name>.expected.json and keep only what you can read on the label. A missing field is not scored; null means 'must not be reported'. Files starting with _ are ignored.",
+  "is_promotion_image": true,
+  "site_code": null,
+  "brand": "Samsung",
+  "model": "WW70T4020EE",
+  "old_price": "5999000",
+  "new_price": "4499000",
+  "discount_percent": "25",
+  "currency": "UZS",
+  "promotion_start_date": null
+}

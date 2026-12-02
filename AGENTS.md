@@ -45,6 +45,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests                    # strict mode
 uv run hisba-ai serve                    # API, Swagger at http://localhost:8082/docs
 uv run hisba-ai check photo.jpg          # one photo -> JSON report (real hisba-main + model)
+uv run hisba-ai evaluate eval/cases      # score the vision model on labeled photos (eval/README.md)
 ```
 
 **All four checks (pytest, ruff check, ruff format --check, mypy) must pass before a change is done.**
@@ -156,6 +157,13 @@ incomplete coverage only prevents a `compliant` verdict.
 | `llm.prompt` | `PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`: shared by every provider. |
 | `llm.schema.ExtractedPromotion` | Structured-output schema; prices are strings, mapped to `Decimal` in `to_claim`. Unknown site codes are dropped. |
 | `llm/prompts/extract_promotion_v2.md` | The versioned system prompt (v2: prices keep their decimal point, so a `$29.99` tag is `29.99`, not `2999`; v1 kept for history). **Never edit a released prompt in place**: copy to `_v2`, bump `PROMPT_VERSION`, re-run the eval. Each report records `model` + `promptVersion`. |
+
+### `evaluation/`
+| Symbol | Purpose |
+|--------|---------|
+| `dataset.load_dataset` | Reads `<name>.jpg` + `<name>.expected.json` pairs (format: `eval/README.md`); malformed files raise `DatasetError`. |
+| `runner.run_evaluation` | Photo -> preprocess -> extractor (same pipeline as `/v1/checks/photo` up to the model), scored per field; `null` expected = must not be reported (hallucination); prices compared as `Decimal`. |
+| `report.format_report` | Text summary: accuracy per field, hallucinations, failures, confidence when right vs wrong. |
 
 ### `entrypoints/`
 | Symbol | Purpose |
@@ -278,7 +286,8 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
   rate limited, down or unsure.
 - The exempt category keywords are a guess for "agricultural products" (Resolution 662, as quoted
   in the project spec): verify them against lex.uz and the crawler's real category names.
-- Eval set: 50–100 real photos with ground truth, run on every prompt/model change.
+- Eval set: the harness exists (`hisba-ai evaluate`, format in `eval/README.md`) but the set is
+  empty: it needs 50–100 real Uzbek photos with ground truth, run on every prompt/model change.
 - Results are stored in hisba-main (see "Saving checks"); there is still no operator review queue for `needsReview`.
 - Fiscal receipts (`ofd.soliq.uz` QR) and DataMatrix "Asl belgisi" codes are read but not used.
 - No authentication or rate limiting on the API.
