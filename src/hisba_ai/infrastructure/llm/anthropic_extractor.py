@@ -13,7 +13,7 @@ from typing import Literal
 import anthropic
 from anthropic.types import MessageParam
 
-from hisba_ai.domain.errors import ExtractionError
+from hisba_ai.domain.errors import ExtractionError, ExtractionRateLimitedError
 from hisba_ai.domain.ports import Extraction, PreparedImage
 from hisba_ai.infrastructure.llm.prompt import known_sites_line, load_prompt
 from hisba_ai.infrastructure.llm.schema import ExtractedPromotion
@@ -55,7 +55,7 @@ class AnthropicClaimExtractor:
             )
         except anthropic.RateLimitError as e:
             logger.warning("vision model rate limited model=%s", s.model)
-            raise ExtractionError("vision model is rate limited, try again later") from e
+            raise ExtractionRateLimitedError("vision model is rate limited, try again later") from e
         except anthropic.APIStatusError as e:
             logger.warning("vision model error model=%s status=%s", s.model, e.status_code)
             raise ExtractionError("vision model returned an error") from e

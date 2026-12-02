@@ -65,6 +65,11 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = 60.0
     # Below this the client is told to let the user confirm the numbers read from the photo.
     min_confidence: float = 0.6
+    # Second opinion for a photo: used when the main provider is rate limited or fails, or
+    # reads the label with confidence below ``fallback_min_confidence``. ``None`` = no fallback
+    # (the default: the fallback is paid). Typical: provider=gemini, fallback_provider=anthropic.
+    fallback_provider: Literal["gemini", "anthropic"] | None = None
+    fallback_min_confidence: float = 0.6
     gemini: GeminiSettings = GeminiSettings()
     anthropic: AnthropicSettings = AnthropicSettings()
 

@@ -151,6 +151,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `hisba_main.client.HisbaMainClient` | httpx adapter implementing `ProductCatalog` and `PriceHistorySource`. 404 → `None`/`[]`; other errors → `UpstreamError`. |
 | `llm.gemini_extractor.GeminiClaimExtractor` | **Default.** Gemini vision via `google-genai` (`client.aio.models.generate_content`) with `response_schema=ExtractedPromotion`, JSON validated by Pydantic. 429 → "quota exhausted"; safety/`MAX_TOKENS` finish reasons and invalid JSON → `ExtractionError`. Any transport failure is also `ExtractionError` (the SDK may use httpx, httpx2 or aiohttp). |
 | `llm.anthropic_extractor.AnthropicClaimExtractor` | Claude vision via `messages.parse` with the same schema, effort `low`, no sampling params. Handles `refusal` / `max_tokens` stop reasons and SDK errors. |
+| `llm.fallback.FallbackClaimExtractor` | Wraps two extractors. Asks the second (`llm.fallback_provider`, default off; e.g. Claude Haiku behind Gemini) when the first raises `ExtractionError` (rate limit, outage, bad output) or answers with confidence < `llm.fallback_min_confidence`; keeps the more confident answer; `NotAPromotionError` is never retried. A fallback without an API key is skipped with a warning. The report's `extraction.model` is the model that really produced the numbers. |
 | `llm.unavailable.UnavailableExtractor` | Used when the chosen provider has no key: every photo extraction raises `ExtractionError` naming the missing key. |
 | `llm.prompt` | `PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`: shared by every provider. |
 | `llm.schema.ExtractedPromotion` | Structured-output schema; prices are strings, mapped to `Decimal` in `to_claim`. Unknown site codes are dropped. |
@@ -272,8 +273,9 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
 
 - The dev database has only one day of history: until ~30 daily crawls exist, every promotion
   check is `insufficient_data`.
-- Gemini free-tier quotas are small and change often; there is no automatic fallback to a
-  second provider yet (a composite `ClaimExtractor` would add it without other changes).
+- Gemini free-tier quotas are small and change often; set
+  `HISBA_LLM__FALLBACK_PROVIDER=anthropic` to fall back to Claude Haiku (paid) when Gemini is
+  rate limited, down or unsure.
 - The exempt category keywords are a guess for "agricultural products" (Resolution 662, as quoted
   in the project spec): verify them against lex.uz and the crawler's real category names.
 - Eval set: 50–100 real photos with ground truth, run on every prompt/model change.

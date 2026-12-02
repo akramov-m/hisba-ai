@@ -1,6 +1,7 @@
 """Composition root: the only place where concrete classes are chosen and wired together."""
 
 import logging
+import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -57,6 +58,7 @@ from hisba_ai.infrastructure.llm.anthropic_extractor import (
     AnthropicClaimExtractor,
     AnthropicExtractorSettings,
 )
+from hisba_ai.infrastructure.llm.fallback import FallbackClaimExtractor
 from hisba_ai.infrastructure.llm.gemini_extractor import (
     GeminiClaimExtractor,
     GeminiExtractorSettings,
@@ -173,8 +175,43 @@ async def _nothing_to_close() -> None:
 
 
 def build_extractor(llm: LlmSettings) -> tuple[ClaimExtractor, Closer]:
-    """The vision provider chosen by ``llm.provider``, plus how to close its client."""
-    match llm.provider:
+    """The vision provider chosen by ``llm.provider``, plus how to close its client.
+
+    With ``llm.fallback_provider`` set, a second provider is wrapped around it (see
+    ``FallbackClaimExtractor``). A fallback that has no key is skipped with a warning: the
+    main provider keeps working on its own.
+    """
+    primary, close_primary = _build_provider(llm.provider, llm)
+    fallback_provider = llm.fallback_provider
+    if fallback_provider is None or fallback_provider == llm.provider:
+        return primary, close_primary
+    if not _has_key(fallback_provider, llm):
+        logger.warning("fallback vision provider %s has no API key, not used", fallback_provider)
+        return primary, close_primary
+    fallback, close_fallback = _build_provider(fallback_provider, llm)
+
+    async def close_both() -> None:
+        await close_primary()
+        await close_fallback()
+
+    return (
+        FallbackClaimExtractor(primary, fallback, min_confidence=llm.fallback_min_confidence),
+        close_both,
+    )
+
+
+def _has_key(provider: str, llm: LlmSettings) -> bool:
+    if provider == "anthropic":
+        return llm.anthropic.api_key is not None or bool(os.environ.get("ANTHROPIC_API_KEY"))
+    return (
+        llm.gemini.api_key is not None
+        or bool(os.environ.get("GEMINI_API_KEY"))
+        or bool(os.environ.get("GOOGLE_API_KEY"))
+    )
+
+
+def _build_provider(provider: str, llm: LlmSettings) -> tuple[ClaimExtractor, Closer]:
+    match provider:
         case "gemini":
             g = llm.gemini
             try:
@@ -201,6 +238,8 @@ def build_extractor(llm: LlmSettings) -> tuple[ClaimExtractor, Closer]:
                 model=a.model, effort=a.effort, max_tokens=a.max_tokens
             )
             return AnthropicClaimExtractor(client, settings), client.close
+        case _:
+            raise ValueError(f"unknown vision provider: {provider}")
 
 
 class Container:
@@ -229,7 +268,9 @@ class Container:
             headers=headers,
         )
         extractor, self._close_extractor = build_extractor(s.llm)
-        logger.info("vision provider=%s", s.llm.provider)
+        logger.info(
+            "vision provider=%s fallback=%s", s.llm.provider, s.llm.fallback_provider or "none"
+        )
         main = HisbaMainClient(self._http)
         self._use_cases = build_use_cases(
             s,

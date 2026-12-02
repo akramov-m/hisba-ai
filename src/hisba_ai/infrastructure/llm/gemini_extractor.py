@@ -14,7 +14,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
-from hisba_ai.domain.errors import ExtractionError
+from hisba_ai.domain.errors import ExtractionError, ExtractionRateLimitedError
 from hisba_ai.domain.ports import Extraction, PreparedImage
 from hisba_ai.infrastructure.llm.prompt import known_sites_line, load_prompt
 from hisba_ai.infrastructure.llm.schema import ExtractedPromotion
@@ -70,7 +70,9 @@ class GeminiClaimExtractor:
         except errors.ClientError as e:
             if e.code == _HTTP_TOO_MANY_REQUESTS:
                 logger.warning("vision model quota exhausted model=%s", s.model)
-                raise ExtractionError("vision model quota is exhausted, try again later") from e
+                raise ExtractionRateLimitedError(
+                    "vision model quota is exhausted, try again later"
+                ) from e
             logger.warning("vision model rejected request model=%s status=%s", s.model, e.code)
             raise ExtractionError("vision model rejected the request") from e
         except errors.APIError as e:

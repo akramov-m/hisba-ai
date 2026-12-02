@@ -21,5 +21,9 @@ class ExtractionError(HisbaAiError):
     """The vision model failed or returned something unusable."""
 
 
+class ExtractionRateLimitedError(ExtractionError):
+    """The vision model refused because of a rate limit or an exhausted quota."""
+
+
 class UpstreamError(HisbaAiError):
     """hisba-main is unreachable or answered with an unexpected error."""
