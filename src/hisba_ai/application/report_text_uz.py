@@ -12,6 +12,10 @@ from decimal import Decimal
 from hisba_ai.domain.product import ProductInfo
 from hisba_ai.domain.verdict import Fact, RuleResult, RuleStatus, Verdict
 
+_CENTS = Decimal("0.01")
+# How the currency is written after the amount; any other ISO code is shown as is ("29.99 USD").
+_CURRENCY_UNITS: Mapping[str, str] = {"UZS": "so'm"}
+
 _TITLES: Mapping[Verdict, str] = {
     Verdict.COMPLIANT: "Aksiya qoidaga mos",
     Verdict.VIOLATION: "Aksiya qoidaga mos emas",
@@ -45,8 +49,8 @@ class UzbekReportWriter:
                     f = lowest.facts
                     return (
                         f"{source} aksiyadan oldingi 30 kunda bu mahsulot "
-                        f"{self.money(f['reference_price'])}ga sotilgan, ko'rsatilgan oldingi "
-                        f"narx esa {self.money(f['shown_old_price'])}. Shuning uchun haqiqiy "
+                        f"{self.amount(f, 'reference_price')}ga sotilgan, ko'rsatilgan oldingi "
+                        f"narx esa {self.amount(f, 'shown_old_price')}. Shuning uchun haqiqiy "
                         f"chegirma {self.pct(f['advertised_discount'])} emas, "
                         f"{self.pct(f['real_discount'])}."
                     )
@@ -81,12 +85,20 @@ class UzbekReportWriter:
         return template(self, result.facts)
 
     # ------------------------------------------------------------------ formatting
-    def money(self, value: Fact) -> str:
+    def money(self, value: Fact, currency: Fact = "UZS") -> str:
+        """``5 000 000 so'm``, ``29.99 USD``: the unit is the claim's real currency, never a
+        hard-coded so'm. Fractions are kept (2 decimals), whole amounts are shown without."""
         if not isinstance(value, Decimal):
             return "—"
-        whole = value.quantize(Decimal(1)) if value == value.to_integral_value() else value
-        text = f"{whole:,}".replace(",", " ")
-        return f"{text} so'm"
+        integral = value == value.to_integral_value()
+        amount = value.quantize(Decimal(1) if integral else _CENTS)
+        text = f"{amount:,}".replace(",", " ")
+        code = currency.upper() if isinstance(currency, str) and currency else "UZS"
+        return f"{text} {_CURRENCY_UNITS.get(code, code)}"
+
+    def amount(self, facts: Mapping[str, Fact], key: str) -> str:
+        """A money fact in the currency the rule recorded (``facts["currency"]``)."""
+        return self.money(facts.get(key), facts.get("currency"))
 
     def pct(self, value: Fact) -> str:
         if not isinstance(value, Decimal):
@@ -106,18 +118,18 @@ class UzbekReportWriter:
 
 def _lowest_failed(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
     return (
-        f"Ko'rsatilgan oldingi narx {w.money(f['shown_old_price'])}, lekin "
+        f"Ko'rsatilgan oldingi narx {w.amount(f, 'shown_old_price')}, lekin "
         f"{w.date(f['window_start'])} - {w.date(f['window_end'])} oralig'ida eng past narx "
-        f"{w.money(f['reference_price'])} bo'lgan ({w.date(f['reference_at'])}). Qoidaga ko'ra "
-        f"oldingi narx {w.money(f['reference_price'])} deb ko'rsatilishi kerak edi."
+        f"{w.amount(f, 'reference_price')} bo'lgan ({w.date(f['reference_at'])}). Qoidaga ko'ra "
+        f"oldingi narx {w.amount(f, 'reference_price')} deb ko'rsatilishi kerak edi."
     )
 
 
 def _lowest_passed(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
     return (
-        f"Ko'rsatilgan oldingi narx {w.money(f['shown_old_price'])} "
+        f"Ko'rsatilgan oldingi narx {w.amount(f, 'shown_old_price')} "
         f"{w.date(f['window_start'])} - {w.date(f['window_end'])} oralig'idagi eng past narxdan "
-        f"({w.money(f['reference_price'])}) oshmaydi."
+        f"({w.amount(f, 'reference_price')}) oshmaydi."
     )
 
 
@@ -150,8 +162,8 @@ def _percent_passed(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
 
 def _current_warning(w: UzbekReportWriter, f: Mapping[str, Fact]) -> str:
     return (
-        f"Saytdagi narx {w.money(f['site_price'])} ({w.date(f['observed_at'])}), rasmdagi aksiya "
-        f"narxi {w.money(f['claimed_price'])}. Do'kon va sayt narxi farq qilishi mumkin."
+        f"Saytdagi narx {w.amount(f, 'site_price')} ({w.date(f['observed_at'])}), rasmdagi aksiya "
+        f"narxi {w.amount(f, 'claimed_price')}. Do'kon va sayt narxi farq qilishi mumkin."
     )
 
 
@@ -182,7 +194,7 @@ _RULE_TEMPLATES: Mapping[tuple[str, RuleStatus], _Template] = {
         "Chegirma foizi yoki narxlardan biri ko'rsatilmagan."
     ),
     ("current_price_matches", RuleStatus.PASSED): lambda w, f: (
-        f"Saytdagi joriy narx ({w.money(f['site_price'])}) aksiya narxiga teng."
+        f"Saytdagi joriy narx ({w.amount(f, 'site_price')}) aksiya narxiga teng."
     ),
     ("current_price_matches", RuleStatus.WARNING): _current_warning,
     ("current_price_matches", RuleStatus.INCONCLUSIVE): _current_inconclusive,

@@ -34,6 +34,7 @@ class CurrentPriceRule(Rule):
             "claimed_price": claim.new_price,
             "site_price": latest.amount,
             "observed_at": latest.at,
+            "currency": claim.currency,
         }
         if a.checked_at - latest.at > timedelta(days=self._settings.max_staleness_days):
             return self._result(RuleStatus.INCONCLUSIVE, {**facts, "reason": "stale"})

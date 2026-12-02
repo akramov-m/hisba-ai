@@ -7,7 +7,7 @@ Never edit a released prompt file in place: copy it to the next version, bump
 from collections.abc import Sequence
 from importlib.resources import files
 
-PROMPT_VERSION = "extract_promotion_v1"
+PROMPT_VERSION = "extract_promotion_v2"
 
 
 def load_prompt(version: str = PROMPT_VERSION) -> str:

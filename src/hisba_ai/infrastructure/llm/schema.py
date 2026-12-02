@@ -12,8 +12,9 @@ from hisba_ai.infrastructure.llm.prompt import PROMPT_VERSION
 
 
 class ExtractedPromotion(BaseModel):
-    """Prices are strings on purpose: the model transcribes digits, and ``Decimal`` parsing
-    happens in our code, never through a float."""
+    """Prices are strings on purpose: the model transcribes the number (cents included, e.g.
+    ``"29.99"`` for a USD tag), and ``Decimal`` parsing happens in our code, never through a
+    float."""
 
     is_promotion_image: bool
     store: str | None = None
@@ -22,8 +23,12 @@ class ExtractedPromotion(BaseModel):
     model: str | None = None
     product_name: str | None = None
     category: str | None = None
-    old_price: str | None = Field(default=None, description="digits only")
-    new_price: str | None = Field(default=None, description="digits only")
+    old_price: str | None = Field(
+        default=None, description='plain number, decimal point allowed, e.g. "5999000", "29.99"'
+    )
+    new_price: str | None = Field(
+        default=None, description='plain number, decimal point allowed, e.g. "5999000", "29.99"'
+    )
     discount_percent: str | None = Field(default=None, description="number without % sign")
     currency: str | None = None
     confidence: float = 0.0

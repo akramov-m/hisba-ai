@@ -76,6 +76,24 @@ async def test_maps_json_to_claim() -> None:
     assert (result.model, result.prompt_version) == ("gemini-3.5-flash-lite", PROMPT_VERSION)
 
 
+async def test_usd_prices_keep_their_cents() -> None:
+    usd = GOOD_JSON.replace('"5000000"', '"39.99"').replace('"3000000"', '"29.99"')
+    usd = usd.replace('"UZS"', '"USD"')
+    result = await extractor(FakeModels(reply(usd))).extract(IMAGE, known_sites=["idea"])
+
+    assert result.claim.old_price == Decimal("39.99")
+    assert result.claim.new_price == Decimal("29.99")
+    assert result.claim.currency == "USD"
+
+
+def test_prompt_and_schema_allow_decimal_prices() -> None:
+    prompt = load_prompt()
+    assert "Digits only" not in prompt
+    assert '"29.99"' in prompt
+    schema = ExtractedPromotion.model_json_schema()
+    assert "digits only" not in str(schema["properties"]["new_price"])
+
+
 async def test_request_shape() -> None:
     models = FakeModels(reply(GOOD_JSON))
 

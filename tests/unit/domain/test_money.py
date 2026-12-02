@@ -14,6 +14,11 @@ from hisba_ai.domain.money import discount_percent, parse_money, parse_percent
         ("4,999,000", Decimal("4999000")),
         ("49,99", Decimal("49.99")),
         ("4999000.50", Decimal("4999000.50")),
+        ("29.99", Decimal("29.99")),  # a USD tag: the cents must survive
+        ("1,299.50", Decimal("1299.50")),
+        ("1.299,50", Decimal("1299.50")),
+        ("1 299,50", Decimal("1299.50")),
+        ("4.999.000", Decimal("4999000")),
         (1500, Decimal("1500")),
         (0.1, Decimal("0.1")),
     ],

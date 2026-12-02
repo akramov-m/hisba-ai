@@ -120,7 +120,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `analysis.PromotionAnalyzer` | Computes `PromotionAnalysis` (start, window, reference price) once per check. |
 | `rules.*` | One class per rule (see the table above). Base class `rules.base.Rule`. |
 | `policy.VerdictPolicy` | Rule results → `Verdict`. |
-| `money` | `parse_money`, `parse_percent`, `discount_percent` (2 decimals, half-up, same as the crawler). |
+| `money` | `parse_money` (spaces, `,` / `.` thousands, decimal comma or point: `"29.99"`, `"1.299,50"`, `"4.999.000"`), `parse_percent`, `discount_percent` (2 decimals, half-up, same as the crawler). |
 | `ports` | `ImagePreprocessor`, `CodeReader` (gets the **original** bytes: small QR codes die when downscaled), `LinkResolver`, `ClaimExtractor`, `ProductCatalog`, `PriceHistorySource`, `Clock`. |
 | `errors` | `ImageRejectedError`, `NotAPromotionError`, `UnsupportedCodeError` (→ 422), `ExtractionError`, `UpstreamError` (→ 502). |
 
@@ -134,7 +134,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `product_resolver.ProductResolver` | `product_id` → `find_by_ref` → `search`. A search hit is auto-accepted only if score ≥ 0.85 and ≥ 0.10 ahead of the runner-up. |
 | `rule_engine.RuleEngine` | Runs the configured rules; rejects duplicate codes. |
 | `report.CheckReport` / `ReportWriter` | Result object / port for wording it. |
-| `report_text_uz.UzbekReportWriter` | Uzbek templates keyed by `(rule code, status)`. A new rule needs a template here. |
+| `report_text_uz.UzbekReportWriter` | Uzbek templates keyed by `(rule code, status)`. A new rule needs a template here. Money is written in the rule's `currency` fact (`5 000 000 so'm`, `29.99 USD`), so a rule that reports money facts must also record `currency`. |
 
 ### `infrastructure/`
 | Symbol | Purpose |
@@ -148,7 +148,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `llm.unavailable.UnavailableExtractor` | Used when the chosen provider has no key: every photo extraction raises `ExtractionError` naming the missing key. |
 | `llm.prompt` | `PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`: shared by every provider. |
 | `llm.schema.ExtractedPromotion` | Structured-output schema; prices are strings, mapped to `Decimal` in `to_claim`. Unknown site codes are dropped. |
-| `llm/prompts/extract_promotion_v1.md` | The versioned system prompt. **Never edit a released prompt in place**: copy to `_v2`, bump `PROMPT_VERSION`, re-run the eval. Each report records `model` + `promptVersion`. |
+| `llm/prompts/extract_promotion_v2.md` | The versioned system prompt (v2: prices keep their decimal point, so a `$29.99` tag is `29.99`, not `2999`; v1 kept for history). **Never edit a released prompt in place**: copy to `_v2`, bump `PROMPT_VERSION`, re-run the eval. Each report records `model` + `promptVersion`. |
 
 ### `entrypoints/`
 | Symbol | Purpose |

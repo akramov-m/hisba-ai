@@ -25,6 +25,7 @@ class LowestPriceRule(Rule):
             "reference_price": a.reference_price,
             "reference_at": a.reference_at,
             "promo_price": a.promo_price,
+            "currency": ctx.claim.currency,
             "window_start": a.window_start,
             "window_end": a.window_end,
             "promotion_start_observed": int(a.promotion_start_observed),
