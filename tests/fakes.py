@@ -1,9 +1,11 @@
 """In-memory implementations of the ports, for unit tests."""
 
+import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from hisba_ai.application.report import CheckReport
 from hisba_ai.domain.errors import ExtractionError
 from hisba_ai.domain.ports import Extraction, PreparedImage
 from hisba_ai.domain.product import (
@@ -77,3 +79,19 @@ class StubCodes:
 class PassThroughPreprocessor:
     async def prepare(self, data: bytes) -> PreparedImage:
         return PreparedImage(data=data, media_type="image/jpeg", width=1000, height=1000)
+
+
+@dataclass
+class RecordingSink:
+    """Collects saved reports; ``error`` makes every save fail, ``delay`` makes it slow."""
+
+    saved: list[CheckReport] = field(default_factory=list)
+    error: Exception | None = None
+    delay: float = 0.0
+
+    async def save(self, report: CheckReport) -> None:
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        if self.error is not None:
+            raise self.error
+        self.saved.append(report)

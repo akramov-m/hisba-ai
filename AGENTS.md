@@ -197,6 +197,29 @@ Checks are synchronous (one model call, a few seconds); a queue is not needed ye
 - The Swagger example `api/examples/check_report_violation.json` is real service output (fake
   history); a test validates it against `CheckReportOut`, regenerate it when the schema changes.
 
+## Saving checks (hisba-main `POST /api/check-results`)
+
+Every finished check (photo, code, manual) is handed to `CheckRecorder` (`application/check_results.py`),
+which calls a `CheckResultSink`. The hisba-main sink (`infrastructure/hisba_main/results.py`) POSTs
+this camelCase JSON; money/percents are decimal strings, times ISO-8601 UTC:
+
+```
+{ source, verdict, siteCode, productId, currency,
+  claim:      { siteCode, brand, model, productName, oldPrice, newPrice, discountPercent, currency, source },
+  analysis:   { promotionStart, promotionStartObserved, windowStart, windowEnd, referencePrice, realDiscountPercent } | null,
+  rules:      [ { code, status, critical, facts } ],
+  extraction: { model, promptVersion, confidence } | null,
+  needsReview, imageSha256 | null, checkedAt }
+```
+
+- **Best-effort:** any failure (endpoint missing, 5xx, timeout) is logged and swallowed; the
+  recorder bounds the wait with `results.timeout_seconds` (3 s). The user's answer never depends on it.
+- **Off by default** (`HISBA_RESULTS__ENABLED=false`) until hisba-main ships the endpoint.
+- **No secrets, no photo:** only the photo's SHA-256 is sent. `X-API-Key` (from `INTERNAL_API_KEY`) is
+  a header on the shared hisba-main client, never part of the body.
+- **Optional auth header:** if `INTERNAL_API_KEY` (or `HISBA_INTERNAL_API_KEY`) is set, every call to
+  hisba-main carries `X-API-Key`. hisba-ai's own API is not protected by it yet.
+
 ## Contract with hisba-main
 
 Implemented in hisba-main and verified against it (2026-11-29). This is what `HisbaMainClient`
@@ -254,6 +277,6 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
 - The exempt category keywords are a guess for "agricultural products" (Resolution 662, as quoted
   in the project spec): verify them against lex.uz and the crawler's real category names.
 - Eval set: 50–100 real photos with ground truth, run on every prompt/model change.
-- Results are not stored (no audit trail, no operator review queue for `needsReview`).
+- Results are stored in hisba-main (see "Saving checks"); there is still no operator review queue for `needsReview`.
 - Fiscal receipts (`ofd.soliq.uz` QR) and DataMatrix "Asl belgisi" codes are read but not used.
 - No authentication or rate limiting on the API.

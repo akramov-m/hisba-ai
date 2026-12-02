@@ -8,7 +8,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import AliasChoices, BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,14 @@ class ApiSettings(BaseModel):
 class HisbaMainSettings(BaseModel):
     base_url: str = "http://localhost:8080"
     timeout_seconds: float = 10.0
+
+
+class ResultsSettings(BaseModel):
+    """Saving every check to hisba-main (``POST /api/check-results``). Best-effort: a failed
+    or slow save is logged and never changes the answer the user gets."""
+
+    enabled: bool = False  # off until hisba-main exposes the endpoint
+    timeout_seconds: float = 3.0
 
 
 class GeminiSettings(BaseModel):
@@ -120,6 +128,12 @@ class Settings(BaseSettings):
     image: ImageSettings = ImageSettings()
     rules: RuleSettings = RuleSettings()
     matching: MatchingSettings = MatchingSettings()
+    results: ResultsSettings = ResultsSettings()
+    # Shared secret for service-to-service calls: sent as ``X-API-Key`` to hisba-main when set.
+    # Read from plain ``INTERNAL_API_KEY`` (the shared name) or ``HISBA_INTERNAL_API_KEY``.
+    internal_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("HISBA_INTERNAL_API_KEY", "INTERNAL_API_KEY")
+    )
     # QR host -> hisba-crawler site code. Codes must match the crawler's site names.
     site_hosts: dict[str, str] = Field(
         default_factory=lambda: {

@@ -15,6 +15,11 @@ from google.genai import types as genai_types
 from hisba_ai.application.check_code import CheckCode
 from hisba_ai.application.check_manual import CheckManual
 from hisba_ai.application.check_photo import CheckPhoto
+from hisba_ai.application.check_results import (
+    CheckRecorder,
+    CheckResultSink,
+    DiscardCheckResults,
+)
 from hisba_ai.application.product_resolver import MatchSettings, ProductResolver
 from hisba_ai.application.report import ReportWriter
 from hisba_ai.application.report_text_uz import UzbekReportWriter
@@ -46,6 +51,7 @@ from hisba_ai.domain.rules import (
 from hisba_ai.infrastructure.codes.link_resolver import HostLinkResolver
 from hisba_ai.infrastructure.codes.zxing_reader import ZxingCodeReader
 from hisba_ai.infrastructure.hisba_main.client import HisbaMainClient
+from hisba_ai.infrastructure.hisba_main.results import HisbaMainCheckResults
 from hisba_ai.infrastructure.image.preprocessor import ImageSettings, PillowImagePreprocessor
 from hisba_ai.infrastructure.llm.anthropic_extractor import (
     AnthropicClaimExtractor,
@@ -113,9 +119,13 @@ def build_use_cases(
     extractor: ClaimExtractor,
     codes: CodeReader,
     preprocessor: ImagePreprocessor,
+    results: CheckResultSink | None = None,
     clock: Clock = utcnow,
 ) -> UseCases:
     links = HostLinkResolver(settings.site_hosts)
+    recorder = CheckRecorder(
+        results or DiscardCheckResults(), timeout_seconds=settings.results.timeout_seconds
+    )
     m = settings.matching
     verify = VerifyPromotion(
         resolver=ProductResolver(
@@ -148,9 +158,10 @@ def build_use_cases(
             verify=verify,
             known_sites=links.site_codes,
             min_confidence=settings.llm.min_confidence,
+            recorder=recorder,
         ),
-        check_code=CheckCode(links=links, verify=verify),
-        check_manual=CheckManual(verify=verify),
+        check_code=CheckCode(links=links, verify=verify, recorder=recorder),
+        check_manual=CheckManual(verify=verify, recorder=recorder),
     )
 
 
@@ -209,10 +220,13 @@ class Container:
 
     async def start(self) -> None:
         s = self._settings
+        headers = {"User-Agent": "hisba-ai/0.1"}
+        if s.internal_api_key is not None:
+            headers["X-API-Key"] = s.internal_api_key.get_secret_value()
         self._http = httpx.AsyncClient(
             base_url=s.hisba_main.base_url,
             timeout=s.hisba_main.timeout_seconds,
-            headers={"User-Agent": "hisba-ai/0.1"},
+            headers=headers,
         )
         extractor, self._close_extractor = build_extractor(s.llm)
         logger.info("vision provider=%s", s.llm.provider)
@@ -222,6 +236,7 @@ class Container:
             catalog=main,
             history=main,
             extractor=extractor,
+            results=HisbaMainCheckResults(self._http) if s.results.enabled else None,
             codes=ZxingCodeReader(),
             preprocessor=PillowImagePreprocessor(
                 ImageSettings(

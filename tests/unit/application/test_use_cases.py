@@ -15,6 +15,7 @@ from tests.fakes import (
     InMemoryCatalog,
     InMemoryHistory,
     PassThroughPreprocessor,
+    RecordingSink,
     StubCodes,
     StubExtractor,
 )
@@ -49,6 +50,7 @@ class World:
         self.history = InMemoryHistory()
         self.extractor = StubExtractor()
         self.codes = StubCodes()
+        self.sink = RecordingSink()
         self.catalog.add(PRODUCT, url="https://idea.uz/product/ww70t4020ee")
         self.history.points[PRODUCT.id] = INFLATED
         self.use_cases: UseCases = build_use_cases(
@@ -58,6 +60,7 @@ class World:
             extractor=self.extractor,
             codes=self.codes,
             preprocessor=PassThroughPreprocessor(),
+            results=self.sink,
             clock=lambda: NOW,
         )
 

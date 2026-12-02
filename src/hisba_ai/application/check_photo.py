@@ -1,9 +1,11 @@
 """Entry point: the user photographed a price tag, a promo banner or a product page."""
 
+import hashlib
 import logging
 from collections.abc import Sequence
 from dataclasses import replace
 
+from hisba_ai.application.check_results import CheckRecorder
 from hisba_ai.application.report import CheckReport
 from hisba_ai.application.verify_promotion import VerifyPromotion
 from hisba_ai.domain.claim import ClaimSource, PromotionClaim
@@ -38,6 +40,7 @@ class CheckPhoto:
         verify: VerifyPromotion,
         known_sites: Sequence[str],
         min_confidence: float,
+        recorder: CheckRecorder,
     ) -> None:
         self._preprocessor = preprocessor
         self._codes = codes
@@ -46,8 +49,14 @@ class CheckPhoto:
         self._verify = verify
         self._known_sites = tuple(known_sites)
         self._min_confidence = min_confidence
+        self._recorder = recorder
 
     async def execute(self, data: bytes) -> CheckReport:
+        report = replace(await self._check(data), image_sha256=hashlib.sha256(data).hexdigest())
+        await self._recorder.record(report)
+        return report
+
+    async def _check(self, data: bytes) -> CheckReport:
         image = await self._preprocessor.prepare(data)  # also rejects non-images early
         ref = await self._find_ref(data)
 

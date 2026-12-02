@@ -35,6 +35,9 @@ class CheckReport:
     # The numbers were read from a photo with low confidence: the client should show them to
     # the user for confirmation (and resend through the manual check if corrected).
     needs_review: bool = False
+    # SHA-256 of the uploaded photo (hex), so saved results can be matched to the image without
+    # storing it. ``None`` for QR and manual checks.
+    image_sha256: str | None = None
 
 
 class ReportWriter(Protocol):
