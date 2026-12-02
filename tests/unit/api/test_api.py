@@ -6,13 +6,22 @@ from fastapi.testclient import TestClient
 
 from hisba_ai.config import Settings
 from hisba_ai.domain.claim import ClaimSource, PromotionClaim
-from hisba_ai.domain.errors import ImageRejectedError, NotAPromotionError
+from hisba_ai.domain.errors import ExplanationError, ImageRejectedError, NotAPromotionError
 from hisba_ai.domain.ports import Extraction, PreparedImage
 from hisba_ai.domain.product import ProductCandidate
 from hisba_ai.entrypoints.api.app import create_app
 from hisba_ai.entrypoints.container import UseCases, build_use_cases
-from tests.conftest import daily, day, make_product, series
-from tests.fakes import InMemoryCatalog, InMemoryHistory, StubCodes, StubExtractor
+from tests.conftest import daily, day, make_product, make_promotion, series
+from tests.fakes import (
+    InMemoryCatalog,
+    InMemoryHistory,
+    InMemoryPromotions,
+    RecordingMailer,
+    StubCodes,
+    StubExplainer,
+    StubExtractor,
+    StubRenderer,
+)
 
 PRODUCT = make_product()
 
@@ -47,11 +56,18 @@ class FakeContainer:
                 prompt_version="test_v1",
             )
         )
+        self.promotions = InMemoryPromotions()
+        self.explainer = StubExplainer()
         self._use_cases = build_use_cases(
             settings,
             catalog=self.catalog,
             history=self.history,
+            promotions=self.promotions,
             extractor=self.extractor,
+            explainer=self.explainer,
+            analyst=StubExplainer(),
+            mailer=RecordingMailer(),
+            renderer=StubRenderer(),
             codes=StubCodes(),
             preprocessor=RejectingPreprocessor(),
             clock=lambda: day(43),
@@ -217,6 +233,7 @@ def test_openapi_is_ready_for_frontend_codegen(api: TestClient) -> None:
         "/v1/checks/photo",
         "/v1/checks/code",
         "/v1/checks/manual",
+        "/v1/promotions/{promotionId}/explain",
         "/v1/meta",
         "/health",
     }
@@ -245,3 +262,77 @@ def test_cors_allows_the_dev_frontend(api: TestClient, origin: str) -> None:
         headers={"Origin": origin, "Access-Control-Request-Method": "POST"},
     )
     assert response.headers["access-control-allow-origin"] == origin
+
+
+# ---------------------------------------------------------------- AI chat about a promotion
+PROMO_ID = "01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7"
+
+
+@pytest.fixture
+def promo(container: FakeContainer) -> str:
+    points = series(daily(0, 40, 3_500_000), daily(40, 43, 3_000_000, old=5_000_000))
+    promotion = make_promotion(points, 40, promotion_id=PROMO_ID)
+    container.promotions.promotions[PROMO_ID] = promotion
+    return PROMO_ID
+
+
+def test_explain_promotion(api: TestClient, container: FakeContainer, promo: str) -> None:
+    response = api.post(f"/v1/promotions/{promo}/explain", json={"question": "Rostmi?"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["promotionId"] == promo
+    assert body["question"] == "Rostmi?"
+    assert body["answer"] == container.explainer.text
+    assert body["answerSource"] == "ai"
+    assert body["model"] == "stub-model"
+    assert body["verdict"] == "violation"
+    assert body["title"] == "Aksiya qoidaga mos emas"
+    assert body["promotion"]["status"] == "active"
+    assert body["promotion"]["firstPrice"]["oldAmount"] == "5000000"
+    assert body["promotion"]["before30Days"]["minAmount"] == "3500000"
+    assert body["check"]["analysis"]["realDiscountPercent"] == "14.29"
+    assert body["check"]["claim"]["source"] == "promotion"
+
+
+def test_explain_without_body(api: TestClient, promo: str) -> None:
+    response = api.post(f"/v1/promotions/{promo}/explain")
+    assert response.status_code == 200
+    assert response.json()["question"] is None
+
+
+def test_explain_falls_back_to_template(
+    api: TestClient, container: FakeContainer, promo: str
+) -> None:
+    container.explainer.error = ExplanationError("quota exhausted")
+
+    body = api.post(f"/v1/promotions/{promo}/explain").json()
+
+    assert body["answerSource"] == "template"
+    assert body["model"] is None
+    assert body["answer"].startswith("Idea saytidagi narxlarga ko'ra")
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "status", "error"),
+    [
+        (f"/v1/promotions/{PROMO_ID}/explain", None, 404, "promotion_not_found"),
+        ("/v1/promotions/not-a-uuid/explain", None, 422, "invalid_request"),
+        (f"/v1/promotions/{PROMO_ID}/explain", {"question": "x" * 501}, 422, "invalid_request"),
+    ],
+)
+def test_explain_errors(
+    api: TestClient, path: str, payload: dict[str, str] | None, status: int, error: str
+) -> None:
+    response = api.post(path, json=payload)
+    assert response.status_code == status
+    assert response.json()["error"] == error
+
+
+def test_explanation_example_matches_the_schema() -> None:
+    from hisba_ai.entrypoints.api.docs import explanation_example
+    from hisba_ai.entrypoints.api.schemas import PromotionExplanationOut
+
+    example = PromotionExplanationOut.model_validate(explanation_example())
+    assert example.answer_source.value == "ai"
+    assert example.verdict.value == "violation"

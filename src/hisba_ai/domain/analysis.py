@@ -38,11 +38,18 @@ class PromotionAnalyzer:
         self._settings = settings
 
     def analyze(
-        self, claim: PromotionClaim, history: PriceHistory, checked_at: datetime
+        self,
+        claim: PromotionClaim,
+        history: PriceHistory,
+        checked_at: datetime,
+        *,
+        known_start: datetime | None = None,
     ) -> PromotionAnalysis:
+        """``known_start``: the promotion start when it is already known (hisba-main detects
+        promotions itself, including ended ones, where the trailing-run search cannot work)."""
         points = tuple(p for p in history.points if p.currency == claim.currency and p.offered)
         promo_price = claim.new_price
-        start = self._promotion_start(points, promo_price)
+        start = known_start or self._promotion_start(points, promo_price)
         observed = start is not None
         anchor = start if start is not None else checked_at
 

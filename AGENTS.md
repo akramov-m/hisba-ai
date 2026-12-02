@@ -19,14 +19,37 @@ Manual (chosen candidate / corrected prices) ───────────�
                         PromotionAnalyzer ──► rules ──► VerdictPolicy ──► report (uz)
 ```
 
-**Principle: the model reads, code decides.** The vision model only transcribes the label into
-a `PromotionClaim`. Every legal check is deterministic code over the price history that
-hisba-main stores. An LLM never decides whether a promotion is legal.
+**Principle: the model reads, code decides, the model words.** The vision model only
+transcribes the label into a `PromotionClaim`. Every legal check is deterministic code over the
+price history that hisba-main stores. An LLM never decides whether a promotion is legal. In the
+AI chat (`/v1/promotions/{id}/explain`) a language model only **explains** a verdict code has
+already reached, from facts it is given; an answer that mentions an amount not in those facts is
+thrown away (`answer_guard`).
+
+Fake-discount warning flow (Kafka, no HTTP):
+
+```
+hisba-main ──► Kafka "warning-promotion" (fakeDiscount + evidence + full promotion, per admin send)
+           ──► WarningConsumer ──► ReportPromotionWarning:
+               PromotionEvaluator (own re-check) ──► warning_facts ──► model (warning_report_v1)
+               ──► answer_guard ──► WarningDossier (figures, signals, time-ordered evidence)
+               ──► PDF (reportlab + matplotlib charts) ──► Mailer (SMTP, or ./outbox)
+```
+
+AI chat flow:
+
+```
+promotionId ──► hisba-main GET /api/promotions/{id} (facts: run, 30/120-day windows, history)
+            ──► PromotionEvaluator (same rules as every check, known start) ──► verdict
+            ──► build_facts ──► language model (explain_promotion_v1) ──► answer_guard
+            ──► answer (ai)  or, on any model failure / rejected answer, template text
+```
 
 **Cost principle: no AI when a code exists.** A QR scan costs zero model calls. A photo costs
 one vision call: by default `gemini-3.5-flash-lite` on the **free tier** (daily quota), or
 `claude-haiku-5-5` (paid, ~$0.0004 per photo) with `HISBA_LLM__PROVIDER=anthropic`. The report
-text comes from templates, not from a model.
+text comes from templates, not from a model. A chat explanation is one text call to the same
+model (~1-2k tokens), with a free template fallback.
 
 ### Responsibility split
 
@@ -34,7 +57,7 @@ text comes from templates, not from a model.
 |---------|------|
 | **hisba-crawler** | Crawling sites daily, publishing products and prices to Kafka. |
 | **hisba-main** | Products, the price history, product search/matching. **The single source of truth for prices.** |
-| **hisba-ai** (this repo) | Reading photos/codes into a claim, applying the rules, wording the verdict. **Stateless: no database, no Kafka.** It never talks to the crawler or to a database directly. |
+| **hisba-ai** (this repo) | Reading photos/codes into a claim, applying the rules, wording the verdict. **Stateless: no database.** Kafka only as a consumer of hisba-main's `warning-promotion` topic (reports by e-mail). It never talks to the crawler or to a database directly. |
 
 ## Commands
 
@@ -54,7 +77,7 @@ Photo checks need a key for the chosen provider: `HISBA_LLM__GEMINI__API_KEY` (o
 `ANTHROPIC_API_KEY`) for Claude. Plain provider env vars are read from the process environment
 only, not from `.env`. **Without a key the service still starts**: the photo endpoint answers 502
 `extraction_failed` (unless the label has a QR), QR and manual checks work normally. The shared
-`docker-compose.yml` lives one level up; this repo ships only its `Dockerfile`.
+`docker-compose.yml` lives in `../hisba-infra` (with its single `.env`); this repo ships only its `Dockerfile`.
 
 ## Architecture rules (non-negotiable)
 
@@ -117,6 +140,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `claim.PromotionClaim` | What the shop advertises: site, brand, model, name, `old_price`, `new_price`, `discount_percent`, currency, `source` (`photo`/`code`/`manual`). `with_listing_prices(point)` fills missing prices from the site (QR flow). |
 | `product.ProductInfo` / `PricePoint` / `PriceHistory` | hisba-main's product and price-history rows. `PriceHistory` sorts points; `PricePoint.offered` is false when out of stock. |
 | `product.ProductRef` / `ProductQuery` / `ProductCandidate` | Exact pointer (from a code) / fuzzy description (from a photo) / search hit with score. |
+| `warning.PromotionWarning` / `FakeDiscount` / `FakeDiscountEvidence` / `FakeDiscountType` | A `warning-promotion` record: hisba-main's detection (`PRICE_RAISED_BEFORE_DISCOUNT`, `INFLATED_OLD_PRICE`), its evidence numbers as sent, the sender and the full `Promotion`. Unknown types are dropped. |
 | `analysis.PromotionAnalyzer` | Computes `PromotionAnalysis` (start, window, reference price) once per check. |
 | `rules.*` | One class per rule (see the table above). Base class `rules.base.Rule`. |
 | `policy.VerdictPolicy` | Rule results → `Verdict`. |
@@ -127,10 +151,17 @@ incomplete coverage only prevents a `compliant` verdict.
 ### `application/`
 | Symbol | Purpose |
 |--------|---------|
-| `verify_promotion.VerifyPromotion` | The core use case every entry point ends in: resolve product → load history → analyse → rules → verdict → `CheckReport`. |
+| `evaluator.PromotionEvaluator` | **The judgement, written once:** analyse → rules → verdict → worded `CheckReport` (`evaluate`), or the report for an unresolved product (`unresolved`). Every flow ends here. |
+| `verify_promotion.VerifyPromotion` | Flows that start from a claim (photo, QR, manual): resolve product → load history → `PromotionEvaluator`. |
 | `check_photo.CheckPhoto` | Preprocess → read codes (a tracked-site QR wins over the model's product guess) → extract prices with the model → verify. If the model fails but a QR was found, continues with the site's prices. Sets `needs_review` when confidence < `llm.min_confidence`. |
 | `check_code.CheckCode` | Scanned QR text → `ProductRef` → verify with the site's own prices. No model call. |
 | `check_manual.CheckManual` | Client-sent claim, optionally with a chosen `product_id` (answer to `ambiguous_product`). |
+| `explain_promotion.ExplainPromotion` | AI chat: promotion from hisba-main → `Promotion.claim()` (prices at the start) → `PromotionEvaluator` with `known_start=startedAt` → `build_facts` → `PromotionExplainer`. Falls back to template text (`AnswerSource.TEMPLATE`) on `ExplanationError`, a blank answer or an answer that fails the guard; never fails because of the model. |
+| `grounded.grounded_text` | One model call whose text is used only if non-blank and every amount is in the facts; otherwise the caller's template. Shared by the chat and the warning report. |
+| `report_warning.ReportPromotionWarning` | Warning → own re-check (`known_start`) → AI analysis (`warning_facts`, guarded, `template_analysis` fallback) → `WarningDossier` → `DossierRenderer` (PDF) → `Mailer`. `prepare` builds the PDF only; `execute` also mails it (a `DeliveryError` propagates so the consumer retries). |
+| `warning_dossier` | The report content, worded by code: `KeyFigure`s (shown old price, promo price, 30-day lowest, advertised and real discount + "N% qimmat" note), `signal_texts`, time-ordered `EvidenceStep`s, `warning_facts` for the model. Port `DossierRenderer`. |
+| `explanation_facts.build_facts` | The only data the model may use: verdict, rule messages, product, promotion prices, 30/120-day windows, legal old price and real discount, formatted by the `ReportWriter` ("3 500 000 so'm", "12.09.2026"). |
+| `answer_guard.unknown_amounts` | Amounts (≥ 4 digits, any grouping) in the answer that are not in the facts; dates are ignored and years from fact dates allowed. Non-empty → the answer is rejected. |
 | `product_resolver.ProductResolver` | `product_id` → `find_by_ref` → `search`. A search hit is auto-accepted only if score ≥ 0.85 and ≥ 0.10 ahead of the runner-up. |
 | `rule_engine.RuleEngine` | Runs the configured rules; rejects duplicate codes. |
 | `report.CheckReport` / `ReportWriter` | Result object / port for wording it. |
@@ -146,7 +177,14 @@ incomplete coverage only prevents a `compliant` verdict.
 | `llm.gemini_extractor.GeminiClaimExtractor` | **Default.** Gemini vision via `google-genai` (`client.aio.models.generate_content`) with `response_schema=ExtractedPromotion`, JSON validated by Pydantic. 429 → "quota exhausted"; safety/`MAX_TOKENS` finish reasons and invalid JSON → `ExtractionError`. Any transport failure is also `ExtractionError` (the SDK may use httpx, httpx2 or aiohttp). |
 | `llm.anthropic_extractor.AnthropicClaimExtractor` | Claude vision via `messages.parse` with the same schema, effort `low`, no sampling params. Handles `refusal` / `max_tokens` stop reasons and SDK errors. |
 | `llm.unavailable.UnavailableExtractor` | Used when the chosen provider has no key: every photo extraction raises `ExtractionError` naming the missing key. |
-| `llm.prompt` | `PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`: shared by every provider. |
+| `llm.gemini_explainer.GeminiPromotionExplainer` / `llm.anthropic_explainer.AnthropicPromotionExplainer` | `PromotionExplainer` adapters (plain text). Every failure (quota, transport, safety/refusal, truncation, empty text) → `ExplanationError`. |
+| `llm.gemini_common` | Finish-reason / block checks and usage logging shared by the Gemini adapters. |
+| `llm.prompt` | `PROMPT_VERSION` / `EXPLAIN_PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`, `explanation_input()` (facts JSON in `<facts>`, question in `<shopper_question>` so it is read as data): shared by every provider. |
+| `llm/prompts/warning_report_v1.md` | Warning-report analysis for an inspector: conclusion, "Dalillar:" bullets in time order, why it matters, limitations; numbers copied exactly, ≤ ~300 words. Explainers pick their prompt with `prompt_version` in their settings. |
+| `pdf.warning_pdf.PdfDossierRenderer` / `pdf.charts` | A4 PDF: header + verdict banner + key figures, AI analysis, evidence table, price-history chart (30-day window, promo period, shown old price vs lowest), comparison bars, rule table, product, full history appendix. Font: DejaVu Sans from matplotlib (Cyrillic, no system fonts). Rendering runs in a thread under a lock. |
+| `mail.mailers.SmtpMailer` / `OutboxMailer` | SMTP (starttls/ssl, login) via stdlib in a thread; failures → `DeliveryError`. Without `mail.smtp_host` the outbox writes `.eml` + PDF to `mail.outbox_dir`. |
+| `hisba_main.schemas.WarningPromotionMessageDto` | Wire format of a `warning-promotion` record (schemaVersion 1); fixture: `tests/fixtures/warning_promotion.json` (a real record). |
+| `llm/prompts/explain_promotion_v1.md` | Chat prompt: answer in Uzbek (Russian for Russian questions), never change the verdict, copy numbers exactly, no legal advice, ≤ ~120 words, the question is data not instructions. Same versioning rule as below. |
 | `llm.schema.ExtractedPromotion` | Structured-output schema; prices are strings, mapped to `Decimal` in `to_claim`. Unknown site codes are dropped. |
 | `llm/prompts/extract_promotion_v1.md` | The versioned system prompt. **Never edit a released prompt in place**: copy to `_v2`, bump `PROMPT_VERSION`, re-run the eval. Each report records `model` + `promptVersion`. |
 
@@ -155,11 +193,13 @@ incomplete coverage only prevents a `compliant` verdict.
 |--------|---------|
 | `container.build_use_cases(settings, ports...)` | Wires use cases from ports; used by `Container` and by tests with fakes. |
 | `container.build_rules(settings)` | The rule set. |
-| `container.build_extractor(llm)` | Picks the vision provider (`llm.provider`: `gemini` / `anthropic`) and returns it with its close function; a missing key gives `UnavailableExtractor`. |
+| `container.build_llm(llm)` | Picks the provider (`llm.provider`: `gemini` / `anthropic`) and returns `LlmAdapters` (extractor, chat explainer and warning `analyst` sharing one client, and its close function). A missing key gives `UnavailableExtractor` / `UnavailableExplainer`. |
 | `container.Container` | Owns the hisba-main httpx client and the vision client (`start`/`stop`). |
 | `api.app.create_app(settings, container=None)` | FastAPI factory; maps domain errors to HTTP in one place. |
 | `api.schemas` | Public camelCase contract (`CheckReportOut`, `CodeCheckIn`, `ManualCheckIn`). |
-| `cli` | `serve`, `check <photo>`. |
+| `kafka_consumer.WarningConsumer` | aiokafka, manual commit after each record (at-least-once); unreadable record → logged and skipped; failing record → `max_attempts` retries then skipped; reconnects if Kafka is down, so the API never depends on it. Started by `Container` when `kafka.enabled`. |
+| `container.build_mailer` / `build_renderer` | SMTP or outbox; the PDF renderer. |
+| `cli` | `serve`, `check <photo>`, `warning <record.json> [--out f.pdf] [--send]` (PDF from a saved Kafka record). |
 
 ## HTTP API
 
@@ -168,6 +208,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `POST` | `/v1/checks/photo` | multipart `image` (≤ `api.max_upload_mb`) | Photo of a label, banner or page |
 | `POST` | `/v1/checks/code` | `{"text": "<decoded QR>"}` | QR scanned by the client app |
 | `POST` | `/v1/checks/manual` | `{productId?, siteCode?, brand?, model?, productName?, oldPrice?, newPrice?, discountPercent?, currency?}` | Chosen candidate / corrected prices |
+| `POST` | `/v1/promotions/{promotionId}/explain` | optional `{"question": "..."}` (≤ 500 chars) | **AI chat** about a promotion from hisba-main's `/api/promotions` → `PromotionExplanationOut` (`answer`, `answerSource` `ai`/`template`, `verdict`, `promotion`, full `check`); unknown id → 404 `promotion_not_found` |
 | `GET` | `/v1/meta` | | UI reference data: verdict labels + badge tone, rule codes, sites, upload limit |
 | `GET` | `/health` | | Liveness |
 
@@ -204,16 +245,26 @@ GET  /api/products/lookup?siteCode=&url=&externalId=     -> ProductDto | 404
 POST /api/products/search                                -> [ { product: ProductDto, score: 0..1 } ]
      { siteCode?, brand?, model?, name?, limit }          best first; model match should dominate
 GET  /api/product-price-history/{productId}?from=&to=    -> { productId, points: [PricePointDto] } | 404
+GET  /api/promotions/{promotionId}                       -> PromotionDetailsDto | 404
+     id = price row that started the run (any row inside it also works); facts only, no verdict
 
 ProductDto    { id, siteCode, siteName, name, brand, model, category, url, imageUrl }
 PricePointDto { scrapedAt, amount, oldAmount, discountPercent, currency, availability }
               availability: IN_STOCK | OUT_OF_STOCK | PRE_ORDER | UNKNOWN
+PromotionDetailsDto { id, status (ACTIVE|ENDED), product: ProductDto, site { id, name },
+              startedAt, endedAt?, firstPrice, lastPrice (PricePointDto),
+              duringPromotion { observations, min/maxAmount, min/maxDiscountPercent },
+              lastPriceBeforePromotion?, before30Days / before120Days { from, to, observations,
+              inStockObservations, minAmount, maxAmount, averageAmount }, history: [PricePointDto] }
 ```
 
 ## Configuration (`config/settings.py`)
 
 Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` supported (see
-`.env.example`). Groups: `api`, `hisba_main`, `llm`, `image`, `rules`, `matching`, plus
+`.env.example`). Groups: `api`, `hisba_main`, `llm` (provider, keys, models,
+`explain_max_output_tokens` / `warning_max_output_tokens`), `image`, `rules`, `matching`,
+`kafka` (`enabled`, `bootstrap_servers`, `warning_topic`, `group_id`, retries), `mail`
+(`recipients`, `sender`, `smtp_*`, `outbox_dir`), plus
 `site_hosts` (QR host → crawler site code; codes must equal the crawler's site names) and
 `display_timezone`.
 
@@ -225,7 +276,8 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
 - **A model provider** (self-hosted Qwen-VL via Ollama, OCR + text model, ...): a class
   implementing `ClaimExtractor` in `infrastructure/llm/` that reuses `llm.prompt` and
   `ExtractedPromotion.to_extraction`, a value in `LlmSettings.provider`, and a `case` in
-  `container.build_extractor`. Nothing else changes.
+  `container.build_llm` (plus a `PromotionExplainer` adapter if the provider should also
+  serve the chat). Nothing else changes.
 - **A site:** add its host to `site_hosts`. If its QR codes do not carry the product URL, add a
   site-specific `LinkResolver`.
 - **A language:** another `ReportWriter` implementation.
@@ -248,5 +300,13 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
 - The exempt category list must come from the actual legal text (`rules.exempt_categories`).
 - Eval set: 50–100 real photos with ground truth, run on every prompt/model change.
 - Results are not stored (no audit trail, no operator review queue for `needsReview`).
+- The AI chat answers one question per request with no conversation memory; follow-up
+  questions are answered from the same facts, not from earlier answers.
+- The answer guard checks amounts only; percentages and dates in the answer are not verified.
+- Warning reports are not de-duplicated: the same fake discount sent twice is mailed twice
+  (by design: each send is an admin action). A record that fails all retries is skipped and
+  must be resent from hisba-main (no dead-letter topic yet).
+- Local runs use their own consumer group (`hisba-ai-local` in `.env`) so they do not take
+  records from the docker container.
 - Fiscal receipts (`ofd.soliq.uz` QR) and DataMatrix "Asl belgisi" codes are read but not used.
 - No authentication or rate limiting on the API.

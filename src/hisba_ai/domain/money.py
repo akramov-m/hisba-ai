@@ -17,6 +17,17 @@ def discount_percent(old: Decimal, new: Decimal) -> Decimal:
     return ((old - new) * _HUNDRED / old).quantize(_PERCENT_STEP, rounding=ROUND_HALF_UP)
 
 
+def markup_percent(base: Decimal, price: Decimal) -> Decimal:
+    """How much ``price`` is above ``base`` in percent (2 decimals, half-up); 0 if not above.
+
+    The other side of a 0% discount: a promotional price above the lowest price of the 30 days
+    before is a price increase, and the report says by how much.
+    """
+    if base <= 0 or price <= base:
+        return Decimal("0.00")
+    return ((price - base) * _HUNDRED / base).quantize(_PERCENT_STEP, rounding=ROUND_HALF_UP)
+
+
 def parse_money(value: str | int | float | Decimal | None) -> Decimal | None:
     """Parses a model- or user-supplied amount into a positive ``Decimal``.
 

@@ -6,6 +6,12 @@ import pytest
 
 from hisba_ai.config import Settings
 from hisba_ai.domain.product import Availability, PricePoint, ProductInfo
+from hisba_ai.domain.promotion import (
+    DuringPromotion,
+    PriceWindowStats,
+    Promotion,
+    PromotionStatus,
+)
 
 # Day 0 of every test history. The crawler runs at 03:00 Tashkent = 22:00 UTC.
 T0 = datetime(2026, 9, 1, 22, 0, tzinfo=UTC)
@@ -58,3 +64,52 @@ def make_product(**overrides: str | None) -> ProductInfo:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(_env_file=None)  # ignore a developer's .env
+
+
+def _window(points: list[PricePoint], start: datetime, end: datetime) -> PriceWindowStats:
+    inside = [p for p in points if start <= p.at < end]
+    offered = [p.amount for p in inside if p.offered]
+    average = (
+        (sum(offered, Decimal(0)) / len(offered)).quantize(Decimal("0.01")) if offered else None
+    )
+    return PriceWindowStats(
+        start=start,
+        end=end,
+        observations=len(inside),
+        in_stock_observations=len(offered),
+        min_amount=min(offered, default=None),
+        max_amount=max(offered, default=None),
+        average_amount=average,
+    )
+
+
+def make_promotion(
+    points: list[PricePoint],
+    start: int,
+    end: int | None = None,
+    *,
+    promotion_id: str = "promo-1",
+    product: ProductInfo | None = None,
+) -> Promotion:
+    """A promotion over ``points[start..end]`` (inclusive), with windows computed the way
+    hisba-main computes them. ``end=None`` means it is still active."""
+    last = len(points) - 1 if end is None else end
+    run = points[start : last + 1]
+    started = points[start].at
+    amounts = [p.amount for p in run]
+    return Promotion(
+        id=promotion_id,
+        status=PromotionStatus.ACTIVE if end is None else PromotionStatus.ENDED,
+        product=product or make_product(),
+        started_at=started,
+        ended_at=points[last + 1].at if end is not None and last + 1 < len(points) else None,
+        first_price=run[0],
+        last_price=run[-1],
+        during=DuringPromotion(
+            observations=len(run), min_amount=min(amounts), max_amount=max(amounts)
+        ),
+        last_price_before=points[start - 1] if start > 0 else None,
+        before_30_days=_window(points[:start], started - timedelta(days=30), started),
+        before_120_days=_window(points[:start], started - timedelta(days=120), started),
+        history=tuple(points),
+    )

@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
-from hisba_ai.domain.claim import ClaimSource
 from hisba_ai.domain.rules.base import Rule, RuleContext
 from hisba_ai.domain.verdict import Fact, RuleResult, RuleStatus
 
@@ -24,7 +23,7 @@ class CurrentPriceRule(Rule):
 
     def evaluate(self, ctx: RuleContext) -> RuleResult:
         claim, a = ctx.claim, ctx.analysis
-        if claim.source is ClaimSource.CODE or claim.new_price is None:
+        if claim.prices_from_site or claim.new_price is None:
             return self._result(RuleStatus.SKIPPED, {"reason": "prices_from_site"})
         latest = a.latest
         if latest is None:

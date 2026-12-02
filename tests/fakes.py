@@ -4,8 +4,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from hisba_ai.application.warning_dossier import WarningDossier
 from hisba_ai.domain.errors import ExtractionError
-from hisba_ai.domain.ports import Extraction, PreparedImage
+from hisba_ai.domain.ports import (
+    Explanation,
+    ExplanationRequest,
+    Extraction,
+    OutgoingMail,
+    PreparedImage,
+)
 from hisba_ai.domain.product import (
     PricePoint,
     ProductCandidate,
@@ -13,6 +20,7 @@ from hisba_ai.domain.product import (
     ProductQuery,
     ProductRef,
 )
+from hisba_ai.domain.promotion import Promotion
 
 
 @dataclass
@@ -77,3 +85,46 @@ class StubCodes:
 class PassThroughPreprocessor:
     async def prepare(self, data: bytes) -> PreparedImage:
         return PreparedImage(data=data, media_type="image/jpeg", width=1000, height=1000)
+
+
+@dataclass
+class InMemoryPromotions:
+    promotions: dict[str, Promotion] = field(default_factory=dict)
+
+    async def get_promotion(self, promotion_id: str) -> Promotion | None:
+        return self.promotions.get(promotion_id)
+
+
+@dataclass
+class StubExplainer:
+    text: str = "Sayt narxlariga ko'ra aksiya qoidaga mos emas."
+    error: Exception | None = None
+    requests: list[ExplanationRequest] = field(default_factory=list)
+
+    async def explain(self, request: ExplanationRequest) -> Explanation:
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        return Explanation(text=self.text, model="stub-model", prompt_version="explain_test_v1")
+
+
+@dataclass
+class RecordingMailer:
+    sent: list[OutgoingMail] = field(default_factory=list)
+    error: Exception | None = None
+
+    async def send(self, mail: OutgoingMail) -> None:
+        if self.error is not None:
+            raise self.error
+        self.sent.append(mail)
+
+
+@dataclass
+class StubRenderer:
+    """Records the dossier; the real PDF renderer has its own tests."""
+
+    dossiers: list[WarningDossier] = field(default_factory=list)
+
+    async def render(self, dossier: WarningDossier) -> bytes:
+        self.dossiers.append(dossier)
+        return b"%PDF-stub"

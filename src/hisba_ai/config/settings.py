@@ -6,6 +6,7 @@ Example: ``HISBA_HISBA_MAIN__BASE_URL=http://hisba-main:8080``,
 
 from decimal import Decimal
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr
@@ -57,6 +58,10 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = 60.0
     # Below this the client is told to let the user confirm the numbers read from the photo.
     min_confidence: float = 0.6
+    # Promotion explanations (AI chat): short answers, so a small output budget.
+    explain_max_output_tokens: int = 1024
+    # The AI analysis section of a fake-discount warning report (longer, ~300 words).
+    warning_max_output_tokens: int = 2048
     gemini: GeminiSettings = GeminiSettings()
     anthropic: AnthropicSettings = AnthropicSettings()
 
@@ -84,6 +89,34 @@ class MatchingSettings(BaseModel):
     search_limit: int = 5
 
 
+class KafkaSettings(BaseModel):
+    """The ``warning-promotion`` topic: hisba-main publishes a fake-discount warning, this
+    service turns it into a PDF report and mails it. Off unless enabled."""
+
+    enabled: bool = False
+    bootstrap_servers: str = "localhost:9092"  # kafka:29092 inside docker-compose
+    warning_topic: str = "warning-promotion"
+    group_id: str = "hisba-ai"
+    # A new consumer group starts from the oldest record still in the topic.
+    auto_offset_reset: Literal["earliest", "latest"] = "earliest"
+    max_attempts: int = 3
+    retry_delay_seconds: float = 5.0
+
+
+class MailSettings(BaseModel):
+    """Where warning reports go. Without ``smtp_host`` they are written to ``outbox_dir``."""
+
+    recipients: list[str] = Field(default_factory=list)  # JSON list
+    sender: str = "Hisba <noreply@hisba.uz>"
+    smtp_host: str | None = None  # e.g. smtp.gmail.com
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None  # Gmail: an app password, not the account password
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    timeout_seconds: float = 30.0
+    outbox_dir: Path = Path("outbox")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="HISBA_",
@@ -100,6 +133,8 @@ class Settings(BaseSettings):
     image: ImageSettings = ImageSettings()
     rules: RuleSettings = RuleSettings()
     matching: MatchingSettings = MatchingSettings()
+    kafka: KafkaSettings = KafkaSettings()
+    mail: MailSettings = MailSettings()
     # QR host -> hisba-crawler site code. Codes must match the crawler's site names.
     site_hosts: dict[str, str] = Field(
         default_factory=lambda: {

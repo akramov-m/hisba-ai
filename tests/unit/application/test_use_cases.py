@@ -14,9 +14,13 @@ from tests.conftest import daily, day, make_product, series
 from tests.fakes import (
     InMemoryCatalog,
     InMemoryHistory,
+    InMemoryPromotions,
     PassThroughPreprocessor,
+    RecordingMailer,
     StubCodes,
+    StubExplainer,
     StubExtractor,
+    StubRenderer,
 )
 
 NOW = day(43)
@@ -55,7 +59,12 @@ class World:
             settings,
             catalog=self.catalog,
             history=self.history,
+            promotions=InMemoryPromotions(),
             extractor=self.extractor,
+            explainer=StubExplainer(),
+            analyst=StubExplainer(),
+            mailer=RecordingMailer(),
+            renderer=StubRenderer(),
             codes=self.codes,
             preprocessor=PassThroughPreprocessor(),
             clock=lambda: NOW,

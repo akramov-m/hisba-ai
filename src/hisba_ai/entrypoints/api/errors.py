@@ -13,6 +13,7 @@ from hisba_ai.domain.errors import (
     HisbaAiError,
     ImageRejectedError,
     NotAPromotionError,
+    PromotionNotFoundError,
     UnsupportedCodeError,
     UpstreamError,
 )
@@ -24,6 +25,7 @@ class UploadTooLargeError(HisbaAiError):
 
 _STATUS: dict[type[HisbaAiError], tuple[int, str]] = {
     UploadTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large"),
+    PromotionNotFoundError: (status.HTTP_404_NOT_FOUND, "promotion_not_found"),
     ImageRejectedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "image_rejected"),
     NotAPromotionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "not_a_promotion"),
     UnsupportedCodeError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "unsupported_code"),

@@ -22,6 +22,11 @@ lowest price of the 30 days before the promotion started.**
 4. `needsReview = true` → show `claim` prices for confirmation; if corrected, resend through
    `POST /v1/checks/manual`.
 
+**AI chat about a promotion** (from the "Aksiyalar" list, ids from hisba-main
+`/api/promotions`): `POST /v1/promotions/{promotionId}/explain` with an optional
+`{"question": "..."}`. Show `answer` as the assistant message; `answerSource` tells whether the
+model wrote it (`ai`) or the fixed-text fallback was used (`template`).
+
 Reference data (verdict labels and colours, upload limit): `GET /v1/meta`, load once.
 
 ### Conventions
@@ -38,19 +43,31 @@ TAGS: list[dict[str, Any]] = [
         "name": "checks",
         "description": "Check a promotion. Every endpoint returns the same `CheckReport`.",
     },
+    {
+        "name": "promotions",
+        "description": "AI chat about promotions hisba-main detected. Code decides the verdict, "
+        "the language model only explains it from checked facts.",
+    },
     {"name": "meta", "description": "Reference data for the UI."},
     {"name": "health", "description": "Liveness probe."},
 ]
 
 
 @cache
-def violation_example() -> dict[str, Any]:
-    """A real report produced by the service (fake history, real code path)."""
-    text = (
-        files("hisba_ai.entrypoints.api") / "examples" / "check_report_violation.json"
-    ).read_text("utf-8")
+def _example(name: str) -> dict[str, Any]:
+    text = (files("hisba_ai.entrypoints.api") / "examples" / f"{name}.json").read_text("utf-8")
     data: dict[str, Any] = json.loads(text)
     return data
+
+
+def violation_example() -> dict[str, Any]:
+    """A real report produced by the service (fake history, real code path)."""
+    return _example("check_report_violation")
+
+
+def explanation_example() -> dict[str, Any]:
+    """A real explanation produced by the service (fake promotion, real code path)."""
+    return _example("promotion_explanation")
 
 
 def _error_example(error: str, detail: str) -> dict[str, Any]:
@@ -60,6 +77,16 @@ def _error_example(error: str, detail: str) -> dict[str, Any]:
 def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
     """OpenAPI ``responses`` for the given status codes, all with the ``ErrorOut`` shape."""
     catalogue: dict[int, tuple[str, dict[str, dict[str, Any]]]] = {
+        404: (
+            "Unknown promotion id (or the row is not on sale)",
+            {
+                "not_found": {
+                    "value": _error_example(
+                        "promotion_not_found", "promotion 0193a1b2-... not found"
+                    )
+                }
+            },
+        ),
         413: (
             "Upload larger than `maxUploadMb`",
             {"too_large": {"value": _error_example("image_too_large", "image is too large")}},
@@ -114,6 +141,15 @@ def error_responses(*codes: int) -> dict[int | str, dict[str, Any]]:
             "content": {"application/json": {"examples": examples}},
         }
     return out
+
+
+def explanation_response() -> dict[int | str, dict[str, Any]]:
+    return {
+        200: {
+            "description": "Chat answer about the promotion",
+            "content": {"application/json": {"example": explanation_example()}},
+        }
+    }
 
 
 def report_response() -> dict[int | str, dict[str, Any]]:

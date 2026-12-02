@@ -9,7 +9,7 @@ from hisba_ai.domain.analysis import PromotionAnalysis
 from hisba_ai.domain.claim import PromotionClaim
 from hisba_ai.domain.ports import Extraction
 from hisba_ai.domain.product import PricePoint, ProductCandidate, ProductInfo
-from hisba_ai.domain.verdict import RuleResult, Verdict
+from hisba_ai.domain.verdict import Fact, RuleResult, Verdict
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,3 +47,10 @@ class ReportWriter(Protocol):
     ) -> str: ...
 
     def rule_message(self, result: RuleResult) -> str: ...
+
+    # Formatting, so every user-facing number (reports and AI answers) looks the same.
+    def money(self, value: Fact) -> str: ...
+
+    def pct(self, value: Fact) -> str: ...
+
+    def date(self, value: Fact) -> str: ...

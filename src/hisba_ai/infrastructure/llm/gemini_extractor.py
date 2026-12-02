@@ -16,20 +16,11 @@ from pydantic import ValidationError
 
 from hisba_ai.domain.errors import ExtractionError
 from hisba_ai.domain.ports import Extraction, PreparedImage
+from hisba_ai.infrastructure.llm.gemini_common import HTTP_TOO_MANY_REQUESTS, finish_problem
 from hisba_ai.infrastructure.llm.prompt import known_sites_line, load_prompt
 from hisba_ai.infrastructure.llm.schema import ExtractedPromotion
 
 logger = logging.getLogger(__name__)
-
-_HTTP_TOO_MANY_REQUESTS = 429
-_BLOCKED = {
-    types.FinishReason.SAFETY,
-    types.FinishReason.PROHIBITED_CONTENT,
-    types.FinishReason.BLOCKLIST,
-    types.FinishReason.IMAGE_SAFETY,
-    types.FinishReason.IMAGE_PROHIBITED_CONTENT,
-    types.FinishReason.RECITATION,
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +59,7 @@ class GeminiClaimExtractor:
                 model=s.model, contents=content, config=self._config
             )
         except errors.ClientError as e:
-            if e.code == _HTTP_TOO_MANY_REQUESTS:
+            if e.code == HTTP_TOO_MANY_REQUESTS:
                 logger.warning("vision model quota exhausted model=%s", s.model)
                 raise ExtractionError("vision model quota is exhausted, try again later") from e
             logger.warning("vision model rejected request model=%s status=%s", s.model, e.code)
@@ -83,21 +74,9 @@ class GeminiClaimExtractor:
             logger.exception("vision model call failed model=%s", s.model)
             raise ExtractionError("vision model is unreachable") from e
 
-        usage = response.usage_metadata
-        finish = response.candidates[0].finish_reason if response.candidates else None
-        logger.info(
-            "extraction done model=%s finish=%s input_tokens=%s output_tokens=%s",
-            s.model,
-            finish,
-            usage.prompt_token_count if usage else None,
-            usage.candidates_token_count if usage else None,
-        )
-        if response.prompt_feedback is not None and response.prompt_feedback.block_reason:
-            raise ExtractionError("vision model declined to read the image")
-        if finish in _BLOCKED:
-            raise ExtractionError("vision model declined to read the image")
-        if finish == types.FinishReason.MAX_TOKENS:
-            raise ExtractionError("vision model output was truncated")
+        problem = finish_problem(response, model=s.model, task="extraction")
+        if problem is not None:
+            raise ExtractionError(f"vision model: {problem}")
 
         text = response.text
         if not text:

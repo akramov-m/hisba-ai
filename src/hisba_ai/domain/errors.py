@@ -23,3 +23,15 @@ class ExtractionError(HisbaAiError):
 
 class UpstreamError(HisbaAiError):
     """hisba-main is unreachable or answered with an unexpected error."""
+
+
+class PromotionNotFoundError(HisbaAiError):
+    """hisba-main knows no promotion with this id."""
+
+
+class ExplanationError(HisbaAiError):
+    """The language model could not word the answer; callers fall back to template text."""
+
+
+class DeliveryError(HisbaAiError):
+    """The report could not be delivered (mail server down, rejected, misconfigured)."""

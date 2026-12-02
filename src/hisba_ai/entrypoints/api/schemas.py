@@ -11,11 +11,13 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from pydantic.alias_generators import to_camel
 
+from hisba_ai.application.explain_promotion import AnswerSource, PromotionExplanation
 from hisba_ai.application.report import CheckReport
 from hisba_ai.domain.analysis import PromotionAnalysis
 from hisba_ai.domain.claim import ClaimSource, PromotionClaim
 from hisba_ai.domain.money import discount_percent
 from hisba_ai.domain.product import PricePoint, ProductCandidate, ProductInfo
+from hisba_ai.domain.promotion import PriceWindowStats, Promotion, PromotionStatus
 from hisba_ai.domain.verdict import RuleStatus, Verdict
 
 # Money goes out as a decimal string ("4999000.00"), like the crawler's Kafka contract, so no
@@ -36,7 +38,7 @@ class ClaimOut(_Out):
 
     source: ClaimSource = Field(
         description="`photo`: read by AI · `code`: QR, prices from the site · `manual`: sent by "
-        "the client"
+        "the client · `promotion`: a promotion detected by hisba-main, prices from the site"
     )
     site_code: str | None = Field(description="Marketplace code (`idea`, `alifshop`, ...)")
     store_name: str | None = Field(description="Store name as printed on the label")
@@ -310,7 +312,8 @@ class ErrorOut(_Out):
 
     error: str = Field(
         description="`invalid_request` · `image_rejected` · `image_too_large` · "
-        "`not_a_promotion` · `unsupported_code` · `extraction_failed` · `upstream_failed`"
+        "`not_a_promotion` · `unsupported_code` · `promotion_not_found` · `extraction_failed` · "
+        "`upstream_failed`"
     )
     detail: str = Field(description="Human-readable reason (English, for logs and developers)")
 
@@ -333,3 +336,99 @@ class MetaOut(_Out):
     max_upload_mb: int
     accepted_image_types: list[str]
     vision_provider: str = Field(description="`gemini` or `anthropic`")
+
+
+# ---------------------------------------------------------------- promotion explanations (chat)
+class ExplainIn(_Out):
+    question: str | None = Field(
+        default=None,
+        max_length=500,
+        description="The shopper's question in the chat. Leave out to get a general explanation.",
+        examples=["Bu chegirma rostmi?"],
+    )
+
+
+class PriceWindowOut(_Out):
+    start: datetime
+    end: datetime
+    observations: int
+    in_stock_observations: int
+    min_amount: Money | None = Field(description="Lowest in-stock price in the window")
+    max_amount: Money | None
+    average_amount: Money | None
+
+    @classmethod
+    def of(cls, w: PriceWindowStats) -> "PriceWindowOut":
+        return cls(
+            start=w.start,
+            end=w.end,
+            observations=w.observations,
+            in_stock_observations=w.in_stock_observations,
+            min_amount=w.min_amount,
+            max_amount=w.max_amount,
+            average_amount=w.average_amount,
+        )
+
+
+class PromotionOut(_Out):
+    """The promotion as hisba-main detected it (a run of on-sale prices on the site)."""
+
+    id: str
+    status: PromotionStatus = Field(description="`active` or `ended`")
+    product: ProductOut
+    started_at: datetime
+    ended_at: datetime | None
+    first_price: PricePointOut = Field(description="Prices when the promotion started")
+    last_price: PricePointOut = Field(description="Newest prices inside the promotion")
+    before_30_days: PriceWindowOut
+    before_120_days: PriceWindowOut
+
+    @classmethod
+    def of(cls, p: Promotion) -> "PromotionOut":
+        return cls(
+            id=p.id,
+            status=p.status,
+            product=ProductOut.of(p.product),
+            started_at=p.started_at,
+            ended_at=p.ended_at,
+            first_price=PricePointOut.of(p.first_price),
+            last_price=PricePointOut.of(p.last_price),
+            before_30_days=PriceWindowOut.of(p.before_30_days),
+            before_120_days=PriceWindowOut.of(p.before_120_days),
+        )
+
+
+class PromotionExplanationOut(_Out):
+    """Chat answer about one promotion. Show `answer` as the assistant message; `check` holds
+    the same structured result as the other checks (rules, analysis, history for a chart)."""
+
+    promotion_id: str
+    question: str | None = Field(description="The question that was answered, if any")
+    answer: str = Field(
+        description="Ready-to-show answer (Uzbek, or Russian for Russian questions)"
+    )
+    answer_source: AnswerSource = Field(
+        description="`ai`: worded by the model from checked facts · `template`: the model was "
+        "unavailable or its answer was rejected, so a fixed-text answer is returned"
+    )
+    model: str | None = Field(description="Language model used; `null` for `template`")
+    prompt_version: str | None
+    verdict: Verdict
+    title: str
+    promotion: PromotionOut
+    check: CheckReportOut
+
+    @classmethod
+    def of(cls, e: PromotionExplanation) -> "PromotionExplanationOut":
+        return cls(
+            promotion_id=e.promotion.id,
+            question=e.question,
+            answer=e.answer,
+            answer_source=e.answer_source,
+            model=e.model,
+            prompt_version=e.prompt_version,
+            verdict=e.report.verdict,
+            title=e.report.title,
+            promotion=PromotionOut.of(e.promotion),
+            check=CheckReportOut.of(e.report),
+        )

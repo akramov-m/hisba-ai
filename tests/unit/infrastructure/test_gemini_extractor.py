@@ -12,15 +12,17 @@ from google.genai import errors, types
 from hisba_ai.config import Settings
 from hisba_ai.domain.errors import ExtractionError, NotAPromotionError
 from hisba_ai.domain.ports import PreparedImage
-from hisba_ai.entrypoints.container import build_extractor
+from hisba_ai.entrypoints.container import build_llm
+from hisba_ai.infrastructure.llm.anthropic_explainer import AnthropicPromotionExplainer
 from hisba_ai.infrastructure.llm.anthropic_extractor import AnthropicClaimExtractor
+from hisba_ai.infrastructure.llm.gemini_explainer import GeminiPromotionExplainer
 from hisba_ai.infrastructure.llm.gemini_extractor import (
     GeminiClaimExtractor,
     GeminiExtractorSettings,
 )
 from hisba_ai.infrastructure.llm.prompt import PROMPT_VERSION, load_prompt
 from hisba_ai.infrastructure.llm.schema import ExtractedPromotion
-from hisba_ai.infrastructure.llm.unavailable import UnavailableExtractor
+from hisba_ai.infrastructure.llm.unavailable import UnavailableExplainer, UnavailableExtractor
 
 IMAGE = PreparedImage(data=b"\xff\xd8jpeg", media_type="image/jpeg", width=800, height=600)
 
@@ -135,9 +137,10 @@ async def test_gemini_is_the_default_provider(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
-    extractor_, close = build_extractor(settings.llm)
-    assert isinstance(extractor_, GeminiClaimExtractor)
-    await close()
+    llm = build_llm(settings.llm)
+    assert isinstance(llm.extractor, GeminiClaimExtractor)
+    assert isinstance(llm.explainer, GeminiPromotionExplainer)
+    await llm.close()
 
 
 async def test_missing_gemini_key_disables_photos_only(
@@ -145,17 +148,19 @@ async def test_missing_gemini_key_disables_photos_only(
 ) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    extractor_, close = build_extractor(settings.llm)
+    llm = build_llm(settings.llm)
 
-    assert isinstance(extractor_, UnavailableExtractor)
+    assert isinstance(llm.extractor, UnavailableExtractor)
+    assert isinstance(llm.explainer, UnavailableExplainer)
     with pytest.raises(ExtractionError, match="GEMINI_API_KEY"):
-        await extractor_.extract(IMAGE, known_sites=[])
-    await close()
+        await llm.extractor.extract(IMAGE, known_sites=[])
+    await llm.close()
 
 
 async def test_anthropic_provider(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
     settings.llm.provider = "anthropic"
-    extractor_, close = build_extractor(settings.llm)
-    assert isinstance(extractor_, AnthropicClaimExtractor)
-    await close()
+    llm = build_llm(settings.llm)
+    assert isinstance(llm.extractor, AnthropicClaimExtractor)
+    assert isinstance(llm.explainer, AnthropicPromotionExplainer)
+    await llm.close()

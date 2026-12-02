@@ -1,0 +1,167 @@
+{
+    "promotionId": "01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7",
+    "question": "Bu chegirma rostmi?",
+    "answer": "Aksiya qoidaga mos emas. Sayt narxlariga ko'ra quyidagi holat aniqlandi:\n\n• Ko'rsatilgan oldingi narx: 5 000 000 so'm\n• Aksiyadagi narx: 3 000 000 so'm\n• Aksiyadan oldingi 30 kundagi eng past narx: 3 500 000 so'm\n• Haqiqiy chegirma: 14.29%",
+    "answerSource": "ai",
+    "model": "gemini-3.5-flash-lite",
+    "promptVersion": "explain_promotion_v1",
+    "verdict": "violation",
+    "title": "Aksiya qoidaga mos emas",
+    "promotion": {
+        "id": "01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7",
+        "status": "active",
+        "product": {
+            "id": "01a222be-5d6e-76a3-9767-e4723ed1cb3b",
+            "siteCode": "idea",
+            "siteName": "Idea",
+            "name": "Kir yuvish mashinasi Samsung WW70T4020EE",
+            "brand": "Samsung",
+            "model": "WW70T4020EE",
+            "category": "Kir yuvish mashinalari",
+            "url": "https://idea.uz/product/ww70t4020ee",
+            "imageUrl": null
+        },
+        "startedAt": "2026-10-11T22:00:00Z",
+        "endedAt": null,
+        "firstPrice": {
+            "at": "2026-10-11T22:00:00Z",
+            "amount": "3000000",
+            "oldAmount": "5000000",
+            "currency": "UZS",
+            "availability": "in_stock"
+        },
+        "lastPrice": {
+            "at": "2026-10-13T22:00:00Z",
+            "amount": "3000000",
+            "oldAmount": "5000000",
+            "currency": "UZS",
+            "availability": "in_stock"
+        },
+        "before30Days": {
+            "start": "2026-09-11T22:00:00Z",
+            "end": "2026-10-11T22:00:00Z",
+            "observations": 30,
+            "inStockObservations": 30,
+            "minAmount": "3500000",
+            "maxAmount": "3500000",
+            "averageAmount": "3500000.00"
+        },
+        "before120Days": {
+            "start": "2026-06-13T22:00:00Z",
+            "end": "2026-10-11T22:00:00Z",
+            "observations": 40,
+            "inStockObservations": 40,
+            "minAmount": "3500000",
+            "maxAmount": "3500000",
+            "averageAmount": "3500000.00"
+        }
+    },
+    "check": {
+        "id": "6f1c2a7e-3b0d-4c55-9a51-2f7e1b9d0c11",
+        "checkedAt": "2026-10-14T22:00:00Z",
+        "verdict": "violation",
+        "title": "Aksiya qoidaga mos emas",
+        "summary": "Idea saytidagi narxlarga ko'ra, aksiyadan oldingi 30 kunda bu mahsulot 3 500 000 so'mga sotilgan, ko'rsatilgan oldingi narx esa 5 000 000 so'm. Shuning uchun haqiqiy chegirma 40% emas, 14.29%.",
+        "needsReview": false,
+        "claim": {
+            "source": "promotion",
+            "siteCode": "idea",
+            "storeName": "Idea",
+            "brand": "Samsung",
+            "model": "WW70T4020EE",
+            "productName": "Kir yuvish mashinasi Samsung WW70T4020EE",
+            "category": "Kir yuvish mashinalari",
+            "oldPrice": "5000000",
+            "newPrice": "3000000",
+            "discountPercent": null,
+            "currency": "UZS"
+        },
+        "product": {
+            "id": "01a222be-5d6e-76a3-9767-e4723ed1cb3b",
+            "siteCode": "idea",
+            "siteName": "Idea",
+            "name": "Kir yuvish mashinasi Samsung WW70T4020EE",
+            "brand": "Samsung",
+            "model": "WW70T4020EE",
+            "category": "Kir yuvish mashinalari",
+            "url": "https://idea.uz/product/ww70t4020ee",
+            "imageUrl": null
+        },
+        "candidates": [],
+        "analysis": {
+            "promoPrice": "3000000",
+            "shownOldPrice": "5000000",
+            "referencePrice": "3500000",
+            "referenceAt": "2026-09-11T22:00:00Z",
+            "promotionStart": "2026-10-11T22:00:00Z",
+            "promotionStartObserved": true,
+            "windowStart": "2026-09-11T22:00:00Z",
+            "windowEnd": "2026-10-11T22:00:00Z",
+            "advertisedDiscountPercent": "40.00",
+            "realDiscountPercent": "14.29"
+        },
+        "rules": [
+            {
+                "code": "category_exemption",
+                "status": "passed",
+                "critical": false,
+                "message": "\"Kir yuvish mashinalari\" toifasiga qoida qo'llaniladi."
+            },
+            {
+                "code": "lowest_price_30d",
+                "status": "failed",
+                "critical": true,
+                "message": "Ko'rsatilgan oldingi narx 5 000 000 so'm, lekin 12.09.2026 - 12.10.2026 oralig'ida eng past narx 3 500 000 so'm bo'lgan (12.09.2026). Qoidaga ko'ra oldingi narx 3 500 000 so'm deb ko'rsatilishi kerak edi."
+            },
+            {
+                "code": "history_coverage",
+                "status": "passed",
+                "critical": true,
+                "message": "30 kundan 30 kunida narx kuzatilgan."
+            },
+            {
+                "code": "discount_percent_matches",
+                "status": "skipped",
+                "critical": false,
+                "message": "Chegirma foizi yoki narxlardan biri ko'rsatilmagan."
+            },
+            {
+                "code": "current_price_matches",
+                "status": "skipped",
+                "critical": false,
+                "message": "Narxlar saytning o'zidan olindi."
+            }
+        ],
+        "history": [
+            {
+                "at": "2026-09-10T22:00:00Z",
+                "amount": "3500000",
+                "oldAmount": null,
+                "currency": "UZS",
+                "availability": "in_stock"
+            },
+            {
+                "at": "2026-09-11T22:00:00Z",
+                "amount": "3500000",
+                "oldAmount": null,
+                "currency": "UZS",
+                "availability": "in_stock"
+            },
+            {
+                "at": "2026-10-12T22:00:00Z",
+                "amount": "3000000",
+                "oldAmount": "5000000",
+                "currency": "UZS",
+                "availability": "in_stock"
+            },
+            {
+                "at": "2026-10-13T22:00:00Z",
+                "amount": "3000000",
+                "oldAmount": "5000000",
+                "currency": "UZS",
+                "availability": "in_stock"
+            }
+        ],
+        "extraction": null
+    }
+}

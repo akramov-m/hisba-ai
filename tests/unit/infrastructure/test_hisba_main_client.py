@@ -8,6 +8,7 @@ import pytest
 
 from hisba_ai.domain.errors import UpstreamError
 from hisba_ai.domain.product import Availability, ProductQuery, ProductRef
+from hisba_ai.domain.promotion import PromotionStatus
 from hisba_ai.infrastructure.hisba_main.client import HisbaMainClient
 
 PRODUCT = {
@@ -116,3 +117,112 @@ async def test_connection_error_raises_upstream_error() -> None:
 
     with pytest.raises(UpstreamError):
         await client(handler).search(ProductQuery(name="x"), limit=1)
+
+
+PROMOTION = {
+    "id": "01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7",
+    "status": "ENDED",
+    "product": PRODUCT,
+    "site": {"id": "01a222be-5cf5", "name": "Idea", "logoUrl": None},
+    "startedAt": "2026-11-10T22:00:00Z",
+    "endedAt": "2026-11-20T22:00:00Z",
+    "firstPrice": {
+        "scrapedAt": "2026-11-10T22:00:00Z",
+        "amount": 3000000.00,
+        "oldAmount": 5000000.00,
+        "discountPercent": 40.00,
+        "currency": "UZS",
+        "availability": "IN_STOCK",
+    },
+    "lastPrice": {
+        "scrapedAt": "2026-11-19T22:00:00Z",
+        "amount": 3100000,
+        "oldAmount": 5000000,
+        "discountPercent": 38,
+        "currency": "UZS",
+        "availability": "IN_STOCK",
+    },
+    "duringPromotion": {
+        "observations": 10,
+        "minAmount": 3000000,
+        "maxAmount": 3100000,
+        "minDiscountPercent": 38,
+        "maxDiscountPercent": 40,
+    },
+    "lastPriceBeforePromotion": {
+        "scrapedAt": "2026-11-09T22:00:00Z",
+        "amount": 3500000,
+        "oldAmount": None,
+        "discountPercent": None,
+        "currency": "UZS",
+        "availability": "IN_STOCK",
+    },
+    "before30Days": {
+        "from": "2026-10-11T22:00:00Z",
+        "to": "2026-11-10T22:00:00Z",
+        "observations": 30,
+        "inStockObservations": 29,
+        "minAmount": 3450000.55,
+        "maxAmount": 3600000,
+        "averageAmount": 3512345.67,
+    },
+    "before120Days": {
+        "from": "2026-07-13T22:00:00Z",
+        "to": "2026-11-10T22:00:00Z",
+        "observations": 40,
+        "inStockObservations": 39,
+        "minAmount": 3400000,
+        "maxAmount": 3600000,
+        "averageAmount": 3500000,
+    },
+    "history": [
+        {
+            "scrapedAt": "2026-11-09T22:00:00Z",
+            "amount": 3500000,
+            "oldAmount": None,
+            "discountPercent": None,
+            "currency": "UZS",
+            "availability": "IN_STOCK",
+        }
+    ],
+}
+
+
+async def test_get_promotion_maps_every_block() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/promotions/01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7"
+        return httpx.Response(200, json=PROMOTION)
+
+    promo = await client(handler).get_promotion("01a2f3c4-7b8d-4e9f-a0b1-c2d3e4f5a6b7")
+
+    assert promo is not None
+    assert promo.status is PromotionStatus.ENDED
+    assert promo.started_at == datetime(2026, 11, 10, 22, tzinfo=UTC)
+    assert promo.ended_at == datetime(2026, 11, 20, 22, tzinfo=UTC)
+    assert promo.first_price.old_amount == Decimal("5000000.00")
+    assert promo.during.max_amount == Decimal(3100000)
+    assert promo.last_price_before is not None and promo.last_price_before.amount == 3500000
+    assert promo.before_30_days.min_amount == Decimal("3450000.55")
+    assert promo.before_30_days.in_stock_observations == 29
+    assert promo.before_120_days.start == datetime(2026, 7, 13, 22, tzinfo=UTC)
+    assert len(promo.history) == 1
+    claim = promo.claim()
+    assert (claim.old_price, claim.new_price) == (Decimal("5000000.00"), Decimal("3000000.00"))
+
+
+async def test_active_promotion_without_previous_price() -> None:
+    body = {**PROMOTION, "status": "ACTIVE", "endedAt": None, "lastPriceBeforePromotion": None}
+    promo = await client(lambda r: httpx.Response(200, json=body)).get_promotion("x")
+    assert promo is not None
+    assert promo.status is PromotionStatus.ACTIVE
+    assert promo.ended_at is None
+    assert promo.last_price_before is None
+
+
+async def test_unknown_promotion_is_none() -> None:
+    assert await client(lambda r: httpx.Response(404)).get_promotion("x") is None
+
+
+async def test_malformed_promotion_is_upstream_error() -> None:
+    with pytest.raises(UpstreamError):
+        await client(lambda r: httpx.Response(200, json={"id": "x"})).get_promotion("x")

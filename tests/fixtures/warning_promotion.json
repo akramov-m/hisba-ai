@@ -1,0 +1,497 @@
+{
+  "schemaVersion": 1,
+  "messageId": "2d17863c-4ee9-4f21-a0fe-2f6cdd75c463",
+  "sentAt": "2026-12-02T18:12:48.599773700Z",
+  "sentBy": {
+    "id": "01a237cf-04aa-7619-b5ed-f207a0a1dd4c",
+    "email": "admin@hisba.uz",
+    "fullName": "Super admin",
+    "role": "ADMIN"
+  },
+  "fakeDiscount": {
+    "id": "01a237a5-bf72-79bc-9023-802da7692534",
+    "status": "NEW",
+    "types": [
+      "PRICE_RAISED_BEFORE_DISCOUNT",
+      "INFLATED_OLD_PRICE"
+    ],
+    "product": {
+      "id": "01a235bd-b76f-77b1-b11e-c07a9d875fdc",
+      "siteCode": "alifshop",
+      "siteName": "Alif Shop",
+      "name": "Смартфон Xiaomi POCO C95 Pro 6/128 ГБ, Ocean Blue",
+      "brand": "Xiaomi",
+      "model": "POCO C95 Pro",
+      "category": "Xiaomi smartfonlar",
+      "url": "https://alifshop.uz/moderated-offer/smartfon-xiaomi-poco-c95-pro-6-128-gb-ocean-blue-1792649572",
+      "imageUrl": "https://s3.fortifai.uz/shop/moderation/partner-857/1791272818-photo_2026-10-06_12-46-12.jpg"
+    },
+    "site": {
+      "id": "01a235b4-2448-7042-9f37-1f9cc8372a2d",
+      "name": "Alif Shop",
+      "logoUrl": "https://alifshop.uz/alifshop-logo.png"
+    },
+    "evidence": {
+      "promotionId": "fbb78fe6-0e7d-4533-a727-091da8828ea5",
+      "promotionStartedAt": "2026-11-26T07:40:00.144234Z",
+      "promotionAmount": 2339000.0,
+      "claimedOldAmount": 2689000.0,
+      "claimedDiscountPercent": 13.0,
+      "realDiscountPercent": -27.47,
+      "lowestPriceBefore": 1835000.0,
+      "highestPriceBefore": 2537000.0,
+      "priceBeforeRaise": 1835000.0,
+      "raisedPrice": 2537000.0,
+      "raisePercent": 38.26,
+      "raisedAt": "2026-11-25T07:40:00.144234Z",
+      "observationsBefore": 28,
+      "currency": "UZS"
+    },
+    "detectionsCount": 1,
+    "firstPromotionStartedAt": "2026-11-26T07:40:00.144234Z",
+    "detectedAt": "2026-12-02T16:45:39.058608Z",
+    "lastDetectedAt": "2026-12-02T16:45:39.058608Z",
+    "review": null
+  },
+  "promotion": {
+    "id": "fbb78fe6-0e7d-4533-a727-091da8828ea5",
+    "status": "ENDED",
+    "product": {
+      "id": "01a235bd-b76f-77b1-b11e-c07a9d875fdc",
+      "siteCode": "alifshop",
+      "siteName": "Alif Shop",
+      "name": "Смартфон Xiaomi POCO C95 Pro 6/128 ГБ, Ocean Blue",
+      "brand": "Xiaomi",
+      "model": "POCO C95 Pro",
+      "category": "Xiaomi smartfonlar",
+      "url": "https://alifshop.uz/moderated-offer/smartfon-xiaomi-poco-c95-pro-6-128-gb-ocean-blue-1792649572",
+      "imageUrl": "https://s3.fortifai.uz/shop/moderation/partner-857/1791272818-photo_2026-10-06_12-46-12.jpg"
+    },
+    "site": {
+      "id": "01a235b4-2448-7042-9f37-1f9cc8372a2d",
+      "name": "Alif Shop",
+      "logoUrl": "https://alifshop.uz/alifshop-logo.png"
+    },
+    "startedAt": "2026-11-26T07:40:00.144234Z",
+    "endedAt": "2026-12-02T07:40:00.144234Z",
+    "firstPrice": {
+      "scrapedAt": "2026-11-26T07:40:00.144234Z",
+      "amount": 2339000.0,
+      "oldAmount": 2689000.0,
+      "discountPercent": 13.0,
+      "currency": "UZS",
+      "availability": "IN_STOCK"
+    },
+    "lastPrice": {
+      "scrapedAt": "2026-12-01T07:40:00.144234Z",
+      "amount": 2339000.0,
+      "oldAmount": 2689000.0,
+      "discountPercent": 13.0,
+      "currency": "UZS",
+      "availability": "IN_STOCK"
+    },
+    "duringPromotion": {
+      "observations": 6,
+      "minAmount": 2339000.0,
+      "maxAmount": 2339000.0,
+      "minDiscountPercent": 13.0,
+      "maxDiscountPercent": 13.0
+    },
+    "lastPriceBeforePromotion": {
+      "scrapedAt": "2026-11-25T07:40:00.144234Z",
+      "amount": 2537000.0,
+      "oldAmount": null,
+      "discountPercent": null,
+      "currency": "UZS",
+      "availability": "IN_STOCK"
+    },
+    "before30Days": {
+      "from": "2026-10-27T07:40:00.144234Z",
+      "to": "2026-11-26T07:40:00.144234Z",
+      "observations": 30,
+      "inStockObservations": 28,
+      "minAmount": 1835000.0,
+      "maxAmount": 2537000.0,
+      "averageAmount": 2388785.71
+    },
+    "before120Days": {
+      "from": "2026-07-29T07:40:00.144234Z",
+      "to": "2026-11-26T07:40:00.144234Z",
+      "observations": 39,
+      "inStockObservations": 37,
+      "minAmount": 1732000.0,
+      "maxAmount": 2537000.0,
+      "averageAmount": 2301000.0
+    },
+    "history": [
+      {
+        "scrapedAt": "2026-10-18T07:40:00.144234Z",
+        "amount": 2372000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-19T07:40:00.144234Z",
+        "amount": 2372000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-20T07:40:00.144234Z",
+        "amount": 2372000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-21T07:40:00.144234Z",
+        "amount": 2372000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-22T07:40:00.144234Z",
+        "amount": 1732000.0,
+        "oldAmount": 2372000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-23T07:40:00.144234Z",
+        "amount": 1732000.0,
+        "oldAmount": 2372000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-24T07:40:00.144234Z",
+        "amount": 1732000.0,
+        "oldAmount": 2372000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-25T07:40:00.144234Z",
+        "amount": 1732000.0,
+        "oldAmount": 2372000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-26T07:40:00.144234Z",
+        "amount": 1835000.0,
+        "oldAmount": 2514000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-27T07:40:00.144234Z",
+        "amount": 1835000.0,
+        "oldAmount": 2514000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-28T07:40:00.144234Z",
+        "amount": 1835000.0,
+        "oldAmount": 2514000.0,
+        "discountPercent": 27.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-29T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-30T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-10-31T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-01T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-02T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-03T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-04T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-05T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-06T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-07T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-08T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-09T07:40:00.144234Z",
+        "amount": 2514000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-10T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "OUT_OF_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-11T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-12T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-13T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-14T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-15T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-16T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-17T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "OUT_OF_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-18T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-19T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-20T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-21T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-22T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-23T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-24T07:40:00.144234Z",
+        "amount": 2347000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-25T07:40:00.144234Z",
+        "amount": 2537000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-26T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-27T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-28T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "OUT_OF_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-29T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-11-30T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-12-01T07:40:00.144234Z",
+        "amount": 2339000.0,
+        "oldAmount": 2689000.0,
+        "discountPercent": 13.0,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      },
+      {
+        "scrapedAt": "2026-12-02T07:40:00.144234Z",
+        "amount": 2689000.0,
+        "oldAmount": null,
+        "discountPercent": null,
+        "currency": "UZS",
+        "availability": "IN_STOCK"
+      }
+    ]
+  }
+}

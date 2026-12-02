@@ -1,7 +1,8 @@
-"""httpx adapter for hisba-main. Implements both ``ProductCatalog`` and ``PriceHistorySource``.
+"""httpx adapter for hisba-main. Implements ``ProductCatalog``, ``PriceHistorySource`` and
+``PromotionSource``.
 
-One class serves two ports because both live behind the same base URL and connection pool;
-the application still depends on the two small ports separately.
+One class serves several ports because they live behind the same base URL and connection pool;
+the application still depends on each small port separately.
 """
 
 import logging
@@ -20,9 +21,11 @@ from hisba_ai.domain.product import (
     ProductQuery,
     ProductRef,
 )
+from hisba_ai.domain.promotion import Promotion
 from hisba_ai.infrastructure.hisba_main.schemas import (
     PriceHistoryDto,
     ProductDto,
+    PromotionDetailsDto,
     SearchHitDto,
     SearchRequestDto,
     iso,
@@ -80,6 +83,13 @@ class HisbaMainClient:
         if response is None:
             return []
         return [p.to_domain() for p in self._parse(PriceHistoryDto, response).points]
+
+    # ------------------------------------------------------------------ PromotionSource
+    async def get_promotion(self, promotion_id: str) -> Promotion | None:
+        response = await self._request("GET", f"/api/promotions/{promotion_id}", allow_404=True)
+        if response is None:
+            return None
+        return self._parse(PromotionDetailsDto, response).to_domain()
 
     # ------------------------------------------------------------------ plumbing
     async def _request(

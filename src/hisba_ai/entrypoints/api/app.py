@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 from hisba_ai.config import Settings
 from hisba_ai.entrypoints.api.docs import DESCRIPTION, TAGS
 from hisba_ai.entrypoints.api.errors import register_error_handlers
-from hisba_ai.entrypoints.api.routers import checks, health, meta
+from hisba_ai.entrypoints.api.routers import checks, health, meta, promotions
 from hisba_ai.entrypoints.container import Container, ServiceContainer
 
 
@@ -54,6 +54,7 @@ def create_app(settings: Settings, container: ServiceContainer | None = None) ->
         return RedirectResponse("/docs")
 
     app.include_router(checks.router)
+    app.include_router(promotions.router)
     app.include_router(meta.router)
     app.include_router(health.router)
     return app

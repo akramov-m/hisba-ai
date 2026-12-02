@@ -11,6 +11,7 @@ class ClaimSource(StrEnum):
     PHOTO = "photo"  # read from a photo by the vision model
     CODE = "code"  # QR on a shelf label: prices come from the site itself
     MANUAL = "manual"  # sent explicitly by the client (e.g. after choosing a candidate)
+    PROMOTION = "promotion"  # a promotion hisba-main detected: prices come from the site itself
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,11 @@ class PromotionClaim:
     @property
     def advertises_discount(self) -> bool:
         return self.old_price is not None or self.discount_percent is not None
+
+    @property
+    def prices_from_site(self) -> bool:
+        """The prices are the site's own, so comparing them with the site is pointless."""
+        return self.source in (ClaimSource.CODE, ClaimSource.PROMOTION)
 
     def query(self) -> ProductQuery:
         return ProductQuery(

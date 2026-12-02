@@ -1,7 +1,7 @@
 """Ports: what the application needs from the outside world. Adapters live in
 ``infrastructure/``; each port is small so a fake for tests is a few lines (ISP)."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -14,8 +14,10 @@ from hisba_ai.domain.product import (
     ProductQuery,
     ProductRef,
 )
+from hisba_ai.domain.promotion import Promotion
 
 type Clock = Callable[[], datetime]
+type JsonValue = str | int | float | bool | list["JsonValue"] | dict[str, "JsonValue"] | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,3 +78,55 @@ class PriceHistorySource(Protocol):
     async def history(
         self, product_id: str, *, since: datetime, until: datetime
     ) -> list[PricePoint]: ...
+
+
+class PromotionSource(Protocol):
+    """Promotions detected by hisba-main (``None`` when the id is unknown)."""
+
+    async def get_promotion(self, promotion_id: str) -> Promotion | None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ExplanationRequest:
+    """Everything the language model may use. It must not add facts of its own.
+
+    ``facts`` is JSON-ready and already formatted for people (money as "3 500 000 so'm"), so the
+    model copies numbers instead of computing them.
+    """
+
+    facts: Mapping[str, JsonValue]
+    question: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Explanation:
+    text: str
+    model: str
+    prompt_version: str
+
+
+class PromotionExplainer(Protocol):
+    """Words a verdict that code has already reached. Raises ``ExplanationError`` on failure."""
+
+    async def explain(self, request: ExplanationRequest) -> Explanation: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Attachment:
+    filename: str
+    content: bytes
+    media_type: str  # e.g. "application/pdf"
+
+
+@dataclass(frozen=True, slots=True)
+class OutgoingMail:
+    to: tuple[str, ...]
+    subject: str
+    text: str
+    attachments: tuple[Attachment, ...] = ()
+
+
+class Mailer(Protocol):
+    """Delivers a finished report. Raises ``DeliveryError`` when it cannot."""
+
+    async def send(self, mail: OutgoingMail) -> None: ...
