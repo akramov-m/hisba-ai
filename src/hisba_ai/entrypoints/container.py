@@ -310,10 +310,16 @@ def build_llm(llm: LlmSettings) -> LlmAdapters:
 
 
 class Container:
-    """Owns the network clients. ``start()`` before use, ``stop()`` on shutdown."""
+    """Owns the network clients. ``start()`` before use, ``stop()`` on shutdown.
 
-    def __init__(self, settings: Settings) -> None:
+    ``consume_warnings``: also run the ``warning-promotion`` Kafka consumer (when
+    ``kafka.enabled``). Only the long-running server does; a one-off CLI command must not join the
+    consumer group, or every run forces a rebalance on the server and may take its records.
+    """
+
+    def __init__(self, settings: Settings, *, consume_warnings: bool = False) -> None:
         self._settings = settings
+        self._consume_warnings = consume_warnings
         self._http: httpx.AsyncClient | None = None
         self._close_llm: Closer = _nothing_to_close
         self._use_cases: UseCases | None = None
@@ -355,7 +361,7 @@ class Container:
             ),
         )
 
-        if s.kafka.enabled:
+        if s.kafka.enabled and self._consume_warnings:
             k = s.kafka
             self._consumer = WarningConsumer(
                 ConsumerSettings(

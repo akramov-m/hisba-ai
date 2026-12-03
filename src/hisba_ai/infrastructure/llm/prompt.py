@@ -11,8 +11,8 @@ from importlib.resources import files
 from hisba_ai.domain.ports import ExplanationRequest
 
 PROMPT_VERSION = "extract_promotion_v1"  # photo -> claim (vision)
-EXPLAIN_PROMPT_VERSION = "explain_promotion_v1"  # verdict + facts -> answer for the shopper
-WARNING_PROMPT_VERSION = "warning_report_v1"  # fake-discount warning -> analysis for the PDF
+EXPLAIN_PROMPT_VERSION = "explain_promotion_v2"  # verdict + facts -> answer for the shopper
+WARNING_PROMPT_VERSION = "warning_report_v2"  # fake-discount warning -> analysis for the PDF
 
 
 def load_prompt(version: str = PROMPT_VERSION) -> str:

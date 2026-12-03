@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from hisba_ai.application.evaluator import PromotionEvaluator
 from hisba_ai.application.explanation_facts import build_facts
 from hisba_ai.application.grounded import AnswerSource, grounded_text
+from hisba_ai.application.legal_basis import legal_basis
 from hisba_ai.application.report import CheckReport, ReportWriter
 from hisba_ai.domain.errors import PromotionNotFoundError
 from hisba_ai.domain.ports import Clock, ExplanationRequest, PromotionExplainer, PromotionSource
@@ -34,9 +35,20 @@ class PromotionExplanation:
 
 
 def template_answer(report: CheckReport) -> str:
-    """The verdict summary plus one bullet per rule that applied: the no-model answer."""
+    """The no-model answer: the verdict summary, one bullet per rule that applied, and the main
+    legal provision."""
+    lines = [report.summary]
     findings = [f"• {o.message}" for o in report.rules if o.result.status is not RuleStatus.SKIPPED]
-    return "\n".join([report.summary, "", *findings]) if findings else report.summary
+    if findings:
+        lines += ["", *findings]
+    legal = legal_basis(report.verdict)
+    if legal:
+        main = legal[0]
+        lines += [
+            "",
+            f"Huquqiy asos: {main.provision.cite_as}. {main.assessment}",
+        ]
+    return "\n".join(lines)
 
 
 class ExplainPromotion:

@@ -148,6 +148,10 @@ async def test_figures_and_steps(world: World) -> None:
     assert real.value == "0%"
     assert real.note == "Aksiya narxi eng past narxdan 20% qimmat"
 
+    # The price-raise signal is carried into the legal assessment.
+    assert len(dossier.legal) == 6
+    assert "sun'iy oshirish" in dossier.legal[0].assessment
+
     titles = [s.title for s in dossier.steps]
     assert titles.index("Narx ko'tarildi") < titles.index("Aksiya boshlandi")
     assert titles[-1] == "Ogohlantirish yuborildi"
@@ -164,6 +168,8 @@ async def test_model_failure_gives_template_analysis(world: World) -> None:
     assert dossier.analysis.model is None
     assert "Dalillar:" in dossier.analysis.text
     assert dossier.signals[0] in dossier.analysis.text
+    assert "Huquqiy baho:" in dossier.analysis.text
+    assert dossier.legal[0].assessment in dossier.analysis.text
 
 
 async def test_invented_amount_is_rejected(world: World) -> None:

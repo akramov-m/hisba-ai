@@ -181,6 +181,7 @@ class PdfDossierRenderer:
         story += self._steps(dossier, s, width)
         story += self._charts(dossier, s, width)
         story += self._rules(dossier, s, width)
+        story += self._legal(dossier, s, width)
         story += self._product(dossier, s, width)
         story += self._history(dossier, s, width)
         story += self._method(s)
@@ -310,26 +311,27 @@ class PdfDossierRenderer:
                 "AI tahlili bu safar mavjud bo'lmadi; matn qoidalar natijalaridan avtomatik "
                 "tuzilgan."
             )
-        body: list[Flowable] = []
-        for i, block in enumerate(_blocks(a.text)):
+        # One table row per paragraph / bullet, so a long analysis splits across pages instead
+        # of jumping whole to the next one.
+        rows: list[list[Flowable]] = []
+        commands: list[Any] = [
+            ("BACKGROUND", (0, 0), (-1, -1), PANEL),
+            ("LEFTPADDING", (0, 0), (-1, -1), 9),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+            ("TOPPADDING", (0, 0), (-1, -1), 1),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ("TOPPADDING", (0, 0), (-1, 0), 7),
+            ("BOTTOMPADDING", (0, -1), (-1, -1), 7),
+        ]
+        for i, block in enumerate(_blocks(a.text) or ["—"]):
             if block.startswith(("•", "- ")):
-                body.append(Paragraph(escape(block[1:].strip()), s.bullet, bulletText="•"))
+                rows.append([Paragraph(escape(block[1:].strip()), s.bullet, bulletText="•")])
                 continue
             if i > 0:
-                body.append(Spacer(1, 5))
-            body.append(Paragraph(escape(block), s.body))
-        panel = Table([[body]], colWidths=[width])
-        panel.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), PANEL),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 9),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-                    ("TOPPADDING", (0, 0), (-1, -1), 7),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-                ]
-            )
-        )
+                commands.append(("TOPPADDING", (0, i), (-1, i), 6))
+            rows.append([Paragraph(escape(block), s.body)])
+        panel = Table(rows, colWidths=[width])
+        panel.setStyle(TableStyle(commands))
         return [
             CondPageBreak(60 * mm),
             _p("1. AI tahlili", s.h2),
@@ -446,6 +448,38 @@ class PdfDossierRenderer:
             table,
         ]
 
+    def _legal(self, d: WarningDossier, s: _Styles, width: float) -> list[Flowable]:
+        if not d.legal:
+            return []
+        rows: list[list[object]] = [
+            [
+                _p("Hujjat va modda", s.small),
+                _p("Talab", s.small),
+                _p("Bu holatga nisbatan", s.small),
+            ]
+        ]
+        for item in d.legal:
+            p = item.provision
+            source = Paragraph(
+                f"<b>{escape(p.provision)}</b><br/>{escape(p.act)}<br/>"
+                f'<link href="{escape(p.url)}" color="#1b64be">lex.uz</link>',
+                s.cell,
+            )
+            rows.append([source, _p(p.requirement, s.cell), _p(item.assessment, s.cell)])
+        table = Table(rows, colWidths=[52 * mm, 62 * mm, width - 114 * mm], repeatRows=1)
+        table.setStyle(TableStyle(_grid_table()))
+        return [
+            CondPageBreak(60 * mm),
+            _p("6. Huquqiy asos", s.h2),
+            _p(
+                "Aksiyaga tegishli qonunchilik talablari va kuzatilgan narxlarning ularga "
+                "munosabati. Bu huquqiy qaror emas: yakuniy bahoni vakolatli organ beradi.",
+                s.small,
+            ),
+            Spacer(1, 4),
+            table,
+        ]
+
     def _product(self, d: WarningDossier, s: _Styles, width: float) -> list[Flowable]:
         product = d.warning.promotion.product
         link = (
@@ -469,7 +503,7 @@ class PdfDossierRenderer:
         ]
         table = Table(rows, colWidths=[38 * mm, width - 38 * mm])
         table.setStyle(_plain_table(padding=2))
-        return [CondPageBreak(40 * mm), _p("6. Mahsulot", s.h2), table]
+        return [CondPageBreak(40 * mm), _p("7. Mahsulot", s.h2), table]
 
     def _history(self, d: WarningDossier, s: _Styles, width: float) -> list[Flowable]:
         p = d.warning.promotion
@@ -523,8 +557,11 @@ class PdfDossierRenderer:
             Spacer(1, 10),
             _p("Qanday tekshirildi", s.h2),
             _p(
-                "Qoida: aksiyada ko'rsatilgan eski narx aksiya boshlanishidan oldingi 30 kundagi "
-                "eng past narxdan oshmasligi kerak. Narxlar hisba-crawler tomonidan saytdan "
+                "Qoida (Vazirlar Mahkamasining 2025-yil 21-oktabrdagi 662-son qarori, Chakana "
+                "savdo qoidalari): aksiyada ko'rsatilgan eski narx chegirma e'lon qilinishidan "
+                "oldingi 30 kundagi eng past narxdan oshmasligi kerak. Huquqiy moddalarni kod "
+                "tanlaydi; sun'iy intellekt faqat shu ro'yxatdagi moddalarga tayanadi. "
+                "Narxlar hisba-crawler tomonidan saytdan "
                 "har kuni yig'iladi va hisba-main'da saqlanadi. hisba-main soxta chegirma "
                 "belgilarini avtomatik aniqlaydi, hisba-ai esa shu aksiyani o'z qoidalari bilan "
                 "qayta tekshiradi. Sun'iy intellekt faqat tayyor natijani tushuntiradi, qaror "

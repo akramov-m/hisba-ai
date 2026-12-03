@@ -84,6 +84,12 @@ async def test_inflated_promotion_is_judged_by_code_and_worded_by_ai(world: Worl
     assert isinstance(promotion, dict)
     assert promotion["shown_old_price_at_start"] == "5 000 000 so'm"
     assert promotion["advertised_discount"] == "40%"
+    legal = facts["legal_basis"]
+    assert isinstance(legal, list) and len(legal) == 6
+    first = legal[0]
+    assert isinstance(first, dict)
+    assert "662-son" in str(first["act"])
+    assert "talabga mos kelmaydi" in str(first["assessment"])
 
 
 async def test_honest_promotion_is_compliant(world: World) -> None:
@@ -126,6 +132,7 @@ async def test_model_failure_falls_back_to_template(world: World) -> None:
     assert result.answer.startswith(result.report.summary)
     assert "• " in result.answer
     assert result.question == "rostmi?"
+    assert "Huquqiy asos: Vazirlar Mahkamasining" in result.answer
 
 
 async def test_invented_amount_is_rejected(world: World) -> None:

@@ -19,6 +19,7 @@ from hisba_ai.application.warning_dossier import (
     signal_texts,
     template_analysis,
     warning_facts,
+    warning_legal_basis,
 )
 from hisba_ai.domain.ports import (
     Attachment,
@@ -83,7 +84,11 @@ class ReportPromotionWarning:
         analysis = await grounded_text(
             self._analyst,
             ExplanationRequest(warning_facts(warning, report, self._writer)),
-            fallback=template_analysis(report, signal_texts(warning, self._writer)),
+            fallback=template_analysis(
+                report,
+                signal_texts(warning, self._writer),
+                warning_legal_basis(warning, report),
+            ),
             subject=f"warning={warning.fake_discount.id}",
         )
         dossier = build_dossier(warning, report, analysis, self._writer, now)

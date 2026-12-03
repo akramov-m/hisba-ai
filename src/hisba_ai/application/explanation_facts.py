@@ -7,6 +7,7 @@ is also the single place that decides what the model is allowed to know.
 
 from decimal import Decimal
 
+from hisba_ai.application.legal_basis import legal_basis
 from hisba_ai.application.report import CheckReport, ReportWriter
 from hisba_ai.domain.money import discount_percent
 from hisba_ai.domain.ports import JsonValue
@@ -15,8 +16,13 @@ from hisba_ai.domain.verdict import RuleStatus
 
 
 def build_facts(
-    promotion: Promotion, report: CheckReport, writer: ReportWriter
+    promotion: Promotion,
+    report: CheckReport,
+    writer: ReportWriter,
+    *,
+    price_raised: bool = False,
 ) -> dict[str, JsonValue]:
+    """``price_raised``: hisba-main saw the price go up right before the promotion."""
     w, p, a = writer, promotion, report.analysis
     first, last = p.first_price, p.last_price
     advertised = first.discount_percent
@@ -60,6 +66,17 @@ def build_facts(
             "legal_old_price_seen": w.date(a.reference_at) if a and a.reference_at else None,
             "real_discount": _pct(w, real_discount(report)),
         },
+        # The only laws the model may cite, chosen by code with their meaning for this result.
+        "legal_basis": [
+            {
+                "cite_as": item.provision.cite_as,
+                "act": item.provision.act,
+                "provision": item.provision.provision,
+                "requirement": item.provision.requirement,
+                "assessment": item.assessment,
+            }
+            for item in legal_basis(report.verdict, price_raised=price_raised)
+        ],
     }
 
 

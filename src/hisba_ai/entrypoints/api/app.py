@@ -15,7 +15,7 @@ from hisba_ai.entrypoints.container import Container, ServiceContainer
 
 
 def create_app(settings: Settings, container: ServiceContainer | None = None) -> FastAPI:
-    services = container if container is not None else Container(settings)
+    services = container if container is not None else Container(settings, consume_warnings=True)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

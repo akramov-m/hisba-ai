@@ -6,8 +6,10 @@ from pathlib import Path
 
 from aiokafka.errors import KafkaConnectionError
 
+from hisba_ai.config import Settings
 from hisba_ai.domain.errors import DeliveryError
 from hisba_ai.domain.warning import PromotionWarning
+from hisba_ai.entrypoints.container import Container
 from hisba_ai.entrypoints.kafka_consumer import ConsumerSettings, WarningConsumer
 
 FIXTURE = (Path(__file__).parents[2] / "fixtures" / "warning_promotion.json").read_bytes()
@@ -114,3 +116,16 @@ async def test_loop_commits_after_each_record_and_reconnects() -> None:
 
     assert down.stopped and up.stopped
     assert len(handler.seen) == 1
+
+
+async def test_one_off_commands_do_not_join_the_consumer_group(settings: Settings) -> None:
+    # A CLI run joining the group would force a rebalance on the running server.
+    enabled = settings.model_copy(
+        update={"kafka": settings.kafka.model_copy(update={"enabled": True})}
+    )
+    container = Container(enabled)
+    await container.start()
+    try:
+        assert container._consumer is None
+    finally:
+        await container.stop()

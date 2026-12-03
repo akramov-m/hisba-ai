@@ -15,6 +15,7 @@ from typing import Protocol
 
 from hisba_ai.application.explanation_facts import build_facts, real_discount
 from hisba_ai.application.grounded import GroundedText
+from hisba_ai.application.legal_basis import LegalAssessment, legal_basis
 from hisba_ai.application.report import CheckReport, ReportWriter
 from hisba_ai.domain.money import discount_percent, markup_percent
 from hisba_ai.domain.ports import JsonValue
@@ -54,6 +55,7 @@ class WarningDossier:
     figures: tuple[KeyFigure, ...]
     signals: tuple[str, ...]  # hisba-main's detection types, worded
     steps: tuple[EvidenceStep, ...]  # the evidence, oldest first
+    legal: tuple[LegalAssessment, ...]  # the provisions this result relates to
     generated_at: datetime
 
 
@@ -64,6 +66,16 @@ class DossierRenderer(Protocol):
 
 
 # ---------------------------------------------------------------------------- wording
+def price_raised(warning: PromotionWarning) -> bool:
+    return FakeDiscountType.PRICE_RAISED_BEFORE_DISCOUNT in warning.fake_discount.types
+
+
+def warning_legal_basis(
+    warning: PromotionWarning, report: CheckReport
+) -> tuple[LegalAssessment, ...]:
+    return legal_basis(report.verdict, price_raised=price_raised(warning))
+
+
 def signal_texts(warning: PromotionWarning, w: ReportWriter) -> tuple[str, ...]:
     e = warning.fake_discount.evidence
     texts: list[str] = []
@@ -97,7 +109,7 @@ def warning_facts(
     """The facts the AI analysis may use: the shopper-chat facts plus hisba-main's detection."""
     fd, e = warning.fake_discount, warning.fake_discount.evidence
     sender = warning.sent_by
-    facts = build_facts(warning.promotion, report, w)
+    facts = build_facts(warning.promotion, report, w, price_raised=price_raised(warning))
     signals: list[JsonValue] = list(signal_texts(warning, w))
     a = report.analysis
     if a is not None and a.reference_price is not None and a.promo_price is not None:
@@ -129,11 +141,18 @@ def warning_facts(
     return facts
 
 
-def template_analysis(report: CheckReport, signals: Sequence[str]) -> str:
+def template_analysis(
+    report: CheckReport,
+    signals: Sequence[str],
+    legal: Sequence[LegalAssessment] = (),
+) -> str:
     """The analysis section when the model is unavailable: the same facts, no prose."""
     findings = [o.message for o in report.rules if o.result.status is not RuleStatus.SKIPPED]
     lines = [report.summary, "", "Dalillar:"]
     lines += [f"• {s}" for s in [*signals, *findings]]
+    if legal:
+        lines += ["", "Huquqiy baho:"]
+        lines += [f"• {a.provision.cite_as}: {a.assessment}" for a in legal]
     return "\n".join(lines)
 
 
@@ -151,6 +170,7 @@ def build_dossier(
         figures=_figures(warning, report, w),
         signals=signal_texts(warning, w),
         steps=_steps(warning, report, w),
+        legal=warning_legal_basis(warning, report),
         generated_at=generated_at,
     )
 

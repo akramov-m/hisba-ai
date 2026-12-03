@@ -60,8 +60,8 @@ class LlmSettings(BaseModel):
     min_confidence: float = 0.6
     # Promotion explanations (AI chat): short answers, so a small output budget.
     explain_max_output_tokens: int = 1024
-    # The AI analysis section of a fake-discount warning report (longer, ~300 words).
-    warning_max_output_tokens: int = 2048
+    # The AI analysis section of a fake-discount warning report (longer, ~450 words).
+    warning_max_output_tokens: int = 3072
     gemini: GeminiSettings = GeminiSettings()
     anthropic: AnthropicSettings = AnthropicSettings()
 

@@ -100,7 +100,11 @@ only, not from `.env`. **Without a key the service still starts**: the photo end
    `ambiguous_product` with candidates, not the best guess. Missing history is
    `insufficient_data`, not `compliant`.
 8. **Careful wording.** Texts say "according to the prices observed on <site>", never "the law
-   was broken": the service reports observations, it is not a court.
+   was broken": the service reports observations, it is not a court. Laws are cited only from
+   `application/legal_basis.py` (chosen by code per verdict, checked against lex.uz); the model
+   gets them in `legal_basis` facts and may say prices "do not meet" a requirement or "have signs
+   of" what a provision describes, never that the shop broke the law. The final legal assessment
+   belongs to the competent authority.
 
 ## How a verdict is reached
 
@@ -160,7 +164,8 @@ incomplete coverage only prevents a `compliant` verdict.
 | `grounded.grounded_text` | One model call whose text is used only if non-blank and every amount is in the facts; otherwise the caller's template. Shared by the chat and the warning report. |
 | `report_warning.ReportPromotionWarning` | Warning → own re-check (`known_start`) → AI analysis (`warning_facts`, guarded, `template_analysis` fallback) → `WarningDossier` → `DossierRenderer` (PDF) → `Mailer`. `prepare` builds the PDF only; `execute` also mails it (a `DeliveryError` propagates so the consumer retries). |
 | `warning_dossier` | The report content, worded by code: `KeyFigure`s (shown old price, promo price, 30-day lowest, advertised and real discount + "N% qimmat" note), `signal_texts`, time-ordered `EvidenceStep`s, `warning_facts` for the model. Port `DossierRenderer`. |
-| `explanation_facts.build_facts` | The only data the model may use: verdict, rule messages, product, promotion prices, 30/120-day windows, legal old price and real discount, formatted by the `ReportWriter` ("3 500 000 so'm", "12.09.2026"). |
+| `legal_basis.legal_basis(verdict, price_raised=)` | The legal provisions for a result, most relevant first, each with an `assessment` worded by code: `violation` → VMQ 662 (Chakana savdo qoidalari XVII⁴ bob: 30-day lowest price, ban on artificial raises), Consumer protection law art. 6 and 7, Advertising law art. 5, E-commerce law art. 9-10, Competition law art. 21; `compliant` → 662 + art. 6; `insufficient_data` / `not_regulated` → 662. `requirement` texts were checked on lex.uz (2026-12-03); for art. 7 only its title was verifiable. A law change = edit here + tests. |
+| `explanation_facts.build_facts` | The only data the model may use: verdict, rule messages, product, promotion prices, 30/120-day windows, legal old price and real discount, `legal_basis` (`cite_as`, `act`, `provision`, `requirement`, `assessment`), formatted by the `ReportWriter` ("3 500 000 so'm", "12.09.2026"). |
 | `answer_guard.unknown_amounts` | Amounts (≥ 4 digits, any grouping) in the answer that are not in the facts; dates are ignored and years from fact dates allowed. Non-empty → the answer is rejected. |
 | `product_resolver.ProductResolver` | `product_id` → `find_by_ref` → `search`. A search hit is auto-accepted only if score ≥ 0.85 and ≥ 0.10 ahead of the runner-up. |
 | `rule_engine.RuleEngine` | Runs the configured rules; rejects duplicate codes. |
@@ -180,11 +185,11 @@ incomplete coverage only prevents a `compliant` verdict.
 | `llm.gemini_explainer.GeminiPromotionExplainer` / `llm.anthropic_explainer.AnthropicPromotionExplainer` | `PromotionExplainer` adapters (plain text). Every failure (quota, transport, safety/refusal, truncation, empty text) → `ExplanationError`. |
 | `llm.gemini_common` | Finish-reason / block checks and usage logging shared by the Gemini adapters. |
 | `llm.prompt` | `PROMPT_VERSION` / `EXPLAIN_PROMPT_VERSION`, `load_prompt()`, `known_sites_line()`, `explanation_input()` (facts JSON in `<facts>`, question in `<shopper_question>` so it is read as data): shared by every provider. |
-| `llm/prompts/warning_report_v1.md` | Warning-report analysis for an inspector: conclusion, "Dalillar:" bullets in time order, why it matters, limitations; numbers copied exactly, ≤ ~300 words. Explainers pick their prompt with `prompt_version` in their settings. |
-| `pdf.warning_pdf.PdfDossierRenderer` / `pdf.charts` | A4 PDF: header + verdict banner + key figures, AI analysis, evidence table, price-history chart (30-day window, promo period, shown old price vs lowest), comparison bars, rule table, product, full history appendix. Font: DejaVu Sans from matplotlib (Cyrillic, no system fonts). Rendering runs in a thread under a lock. |
+| `llm/prompts/warning_report_v2.md` | Warning-report analysis for an inspector (current; v1 kept): conclusion, "Dalillar:" bullets in time order, "Huquqiy baho:" one bullet per `legal_basis` entry (by `cite_as`), why it matters, limitations; numbers copied exactly, ≤ ~450 words. Explainers pick their prompt with `prompt_version` in their settings. |
+| `pdf.warning_pdf.PdfDossierRenderer` / `pdf.charts` | A4 PDF: header + verdict banner + key figures, AI analysis, evidence table, price-history chart (30-day window, promo period, shown old price vs lowest), comparison bars, rule table, "Huquqiy asos" table (provision, requirement, assessment, lex.uz link), product, full history appendix. Font: DejaVu Sans from matplotlib (Cyrillic, no system fonts). Rendering runs in a thread under a lock. |
 | `mail.mailers.SmtpMailer` / `OutboxMailer` | SMTP (starttls/ssl, login) via stdlib in a thread; failures → `DeliveryError`. Without `mail.smtp_host` the outbox writes `.eml` + PDF to `mail.outbox_dir`. |
 | `hisba_main.schemas.WarningPromotionMessageDto` | Wire format of a `warning-promotion` record (schemaVersion 1); fixture: `tests/fixtures/warning_promotion.json` (a real record). |
-| `llm/prompts/explain_promotion_v1.md` | Chat prompt: answer in Uzbek (Russian for Russian questions), never change the verdict, copy numbers exactly, no legal advice, ≤ ~120 words, the question is data not instructions. Same versioning rule as below. |
+| `llm/prompts/explain_promotion_v2.md` | Chat prompt (current; v1 kept): answer in Uzbek (Russian for Russian questions), never change the verdict, copy numbers exactly, one or two sentences on the main `legal_basis` provision (more if asked about rights/law), no other laws, no legal advice, ≤ ~150 words, the question is data not instructions. Same versioning rule as below. |
 | `llm.schema.ExtractedPromotion` | Structured-output schema; prices are strings, mapped to `Decimal` in `to_claim`. Unknown site codes are dropped. |
 | `llm/prompts/extract_promotion_v1.md` | The versioned system prompt. **Never edit a released prompt in place**: copy to `_v2`, bump `PROMPT_VERSION`, re-run the eval. Each report records `model` + `promptVersion`. |
 
@@ -197,7 +202,7 @@ incomplete coverage only prevents a `compliant` verdict.
 | `container.Container` | Owns the hisba-main httpx client and the vision client (`start`/`stop`). |
 | `api.app.create_app(settings, container=None)` | FastAPI factory; maps domain errors to HTTP in one place. |
 | `api.schemas` | Public camelCase contract (`CheckReportOut`, `CodeCheckIn`, `ManualCheckIn`). |
-| `kafka_consumer.WarningConsumer` | aiokafka, manual commit after each record (at-least-once); unreadable record → logged and skipped; failing record → `max_attempts` retries then skipped; reconnects if Kafka is down, so the API never depends on it. Started by `Container` when `kafka.enabled`. |
+| `kafka_consumer.WarningConsumer` | aiokafka, manual commit after each record (at-least-once); unreadable record → logged and skipped; failing record → `max_attempts` retries then skipped; reconnects if Kafka is down, so the API never depends on it. Started only by the server (`create_app` builds `Container(settings, consume_warnings=True)`) when `kafka.enabled`; CLI commands never join the consumer group. |
 | `container.build_mailer` / `build_renderer` | SMTP or outbox; the PDF renderer. |
 | `cli` | `serve`, `check <photo>`, `warning <record.json> [--out f.pdf] [--send]` (PDF from a saved Kafka record). |
 
@@ -308,5 +313,11 @@ Env prefix `HISBA_`, `__` for nesting (`HISBA_RULES__LOOKBACK_DAYS=30`), `.env` 
   must be resent from hisba-main (no dead-letter topic yet).
 - Local runs use their own consumer group (`hisba-ai-local` in `.env`) so they do not take
   records from the docker container.
+- Legal texts are a snapshot (lex.uz, 2026-12-03). The E-commerce law has changes effective
+  2026-12-12 and the Advertising law lists a revision dated 2027-02-11: re-check
+  `legal_basis.py` when laws change. VMQ 662 exempts agricultural products: set
+  `rules.exempt_categories` to the matching site categories.
+- The model's legal sentences are not machine-checked (only amounts are); the prompt limits
+  it to `legal_basis`.
 - Fiscal receipts (`ofd.soliq.uz` QR) and DataMatrix "Asl belgisi" codes are read but not used.
 - No authentication or rate limiting on the API.
